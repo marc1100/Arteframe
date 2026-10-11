@@ -52,8 +52,11 @@ fun SettingsScreen(
 ) {
     var clevelandEnabled by remember { mutableStateOf(settingsManager.clevelandEnabled) }
     var metEnabled by remember { mutableStateOf(settingsManager.metEnabled) }
+    var chicagoEnabled by remember { mutableStateOf(settingsManager.chicagoEnabled) }
     var intervalSeconds by remember { mutableIntStateOf(settingsManager.intervalSeconds) }
     var showCaptions by remember { mutableStateOf(settingsManager.showCaptions) }
+    var kenBurnsEnabled by remember { mutableStateOf(settingsManager.kenBurnsEnabled) }
+    var parallaxEnabled by remember { mutableStateOf(settingsManager.parallaxEnabled) }
     var currentFilterQuery by remember { mutableStateOf(settingsManager.filterQuery) }
 
     val intervals = listOf(
@@ -73,6 +76,8 @@ fun SettingsScreen(
             FilterOption("Renaissance", "Renaissance", "Styles"),
             FilterOption("Baroque", "Baroque", "Styles"),
             FilterOption("Romanticism", "Romanticism", "Styles"),
+            FilterOption("Realism", "Realism", "Styles"),
+            FilterOption("Neoclassicism", "Neoclassicism", "Styles"),
             FilterOption("Modern Art", "Modern Art", "Styles")
         ),
         "Famous Artists" to listOf(
@@ -82,6 +87,10 @@ fun SettingsScreen(
             FilterOption("Auguste Renoir", "Renoir", "Artists"),
             FilterOption("Paul Cézanne", "Cezanne", "Artists"),
             FilterOption("Edgar Degas", "Degas", "Artists"),
+            FilterOption("Paul Gauguin", "Gauguin", "Artists"),
+            FilterOption("Henri Matisse", "Matisse", "Artists"),
+            FilterOption("Johannes Vermeer", "Vermeer", "Artists"),
+            FilterOption("Édouard Manet", "Manet", "Artists"),
             FilterOption("J.M.W. Turner", "Turner", "Artists")
         ),
         "Regions & Schools" to listOf(
@@ -131,10 +140,10 @@ fun SettingsScreen(
 
         SettingSwitchRow(
             title = "Cleveland Museum of Art",
-            subtitle = "Free collection from the Cleveland Museum of Art",
+            subtitle = "Free CC0 collection from the Cleveland Museum of Art",
             checked = clevelandEnabled,
             onCheckedChange = { checked ->
-                if (!checked && !metEnabled) return@SettingSwitchRow
+                if (!checked && !metEnabled && !chicagoEnabled) return@SettingSwitchRow
                 clevelandEnabled = checked
                 settingsManager.clevelandEnabled = checked
             }
@@ -144,12 +153,25 @@ fun SettingsScreen(
 
         SettingSwitchRow(
             title = "The Metropolitan Museum of Art (The Met)",
-            subtitle = "Free collection from The Met, New York",
+            subtitle = "Free CC0 collection from The Met, New York",
             checked = metEnabled,
             onCheckedChange = { checked ->
-                if (!checked && !clevelandEnabled) return@SettingSwitchRow
+                if (!checked && !clevelandEnabled && !chicagoEnabled) return@SettingSwitchRow
                 metEnabled = checked
                 settingsManager.metEnabled = checked
+            }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingSwitchRow(
+            title = "Art Institute of Chicago",
+            subtitle = "Free CC0 collection from the Art Institute of Chicago",
+            checked = chicagoEnabled,
+            onCheckedChange = { checked ->
+                if (!checked && !clevelandEnabled && !metEnabled) return@SettingSwitchRow
+                chicagoEnabled = checked
+                settingsManager.chicagoEnabled = checked
             }
         )
 
@@ -263,6 +285,39 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Section: Visual Effects
+        Text(
+            text = "Visual Effects",
+            color = Color(0xFFE0E0E0),
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
+        SettingSwitchRow(
+            title = "Ken Burns Zoom Effect",
+            subtitle = "Slow, smooth zoom-in animation on artworks during slideshow",
+            checked = kenBurnsEnabled,
+            onCheckedChange = { checked ->
+                kenBurnsEnabled = checked
+                settingsManager.kenBurnsEnabled = checked
+            }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingSwitchRow(
+            title = "Subtle Parallax Pan",
+            subtitle = "Gentle shifting movement across the canvas during display",
+            checked = parallaxEnabled,
+            onCheckedChange = { checked ->
+                parallaxEnabled = checked
+                settingsManager.parallaxEnabled = checked
+            }
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
         // Section: Artwork Info
         Text(
             text = "Artwork Info",
@@ -284,7 +339,7 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(36.dp))
 
-        // Button: Start Preview
+        // Button: Start Arteframe
         var buttonFocused by remember { mutableStateOf(false) }
         Button(
             onClick = onStartSlideshow,
@@ -302,7 +357,7 @@ fun SettingsScreen(
                 .height(56.dp)
         ) {
             Text(
-                text = "▶  Start Preview",
+                text = "▶  Start Arteframe",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White

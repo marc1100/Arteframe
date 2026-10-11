@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +70,43 @@ fun Slideshow(settings: AppSettings = AppSettings()) {
     val context = LocalContext.current
     var current by remember { mutableStateOf<Painting?>(null) }
     var message by remember { mutableStateOf("Loading...") }
+
+    // Ken Burns effect & Subtle Parallax Pan
+    val scale = remember { Animatable(1f) }
+    val offsetX = remember { Animatable(0f) }
+    val offsetY = remember { Animatable(0f) }
+
+    LaunchedEffect(current, settings.kenBurnsEnabled, settings.parallaxEnabled) {
+        if (current != null) {
+            if (settings.kenBurnsEnabled) {
+                scale.snapTo(1f)
+                scale.animateTo(
+                    targetValue = 1.12f,
+                    animationSpec = tween(
+                        durationMillis = (settings.intervalSeconds * 1000).coerceAtLeast(5000),
+                        easing = LinearEasing
+                    )
+                )
+            } else {
+                scale.snapTo(1f)
+            }
+
+            if (settings.parallaxEnabled) {
+                offsetX.snapTo(0f)
+                offsetY.snapTo(0f)
+                offsetX.animateTo(
+                    targetValue = 25f,
+                    animationSpec = tween(
+                        durationMillis = (settings.intervalSeconds * 1000).coerceAtLeast(5000),
+                        easing = LinearEasing
+                    )
+                )
+            } else {
+                offsetX.snapTo(0f)
+                offsetY.snapTo(0f)
+            }
+        }
+    }
 
     LaunchedEffect(settings) {
         val sources = getEnabledSources(settings).ifEmpty { allSources }
@@ -144,7 +184,14 @@ fun Slideshow(settings: AppSettings = AppSettings()) {
                         model = p.imageUrl,
                         contentDescription = p.title,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer(
+                                scaleX = scale.value,
+                                scaleY = scale.value,
+                                translationX = offsetX.value,
+                                translationY = offsetY.value
+                            )
                     )
                     if (settings.showCaptions) {
                         Column(

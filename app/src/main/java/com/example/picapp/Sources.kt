@@ -30,18 +30,23 @@ interface PaintingSource {
     suspend fun loadBatch(filterQuery: String = ""): List<Painting>
 }
 
-/** All available museum sources. */
-val allSources: List<PaintingSource> = listOf(ClevelandSource, MetSource)
+/** All available museum sources (reliable, keyless, open CC0 access). */
+val allSources: List<PaintingSource> = listOf(
+    ClevelandSource,
+    MetSource,
+    ChicagoSource
+)
 
 /** Get active sources based on user settings. */
 fun getEnabledSources(settings: AppSettings): List<PaintingSource> {
     val list = mutableListOf<PaintingSource>()
     if (settings.clevelandEnabled) list.add(ClevelandSource)
     if (settings.metEnabled) list.add(MetSource)
+    if (settings.chicagoEnabled) list.add(ChicagoSource)
     return list
 }
 
-/** Interleaves paintings from multiple sources 1-by-1 (Cleveland, Met, Cleveland, Met...). */
+/** Interleaves paintings from multiple sources 1-by-1. */
 fun interleaveBatches(batches: List<List<Painting>>): List<Painting> {
     val result = mutableListOf<Painting>()
     val maxLen = batches.maxOfOrNull { it.size } ?: 0
@@ -178,5 +183,47 @@ object MetSource : PaintingSource {
             museum = name,
             imageUrl = image
         )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Art Institute of Chicago (CC0 / Public Domain).
+// ---------------------------------------------------------------------------
+object ChicagoSource : PaintingSource {
+    override val name = "Art Institute of Chicago"
+
+    override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
+        val encodedQuery = if (filterQuery.isNotBlank()) URLEncoder.encode(filterQuery, "UTF-8") else ""
+        val url = if (encodedQuery.isBlank()) {
+            val page = (1..150).random()
+            "https://api.artic.edu/api/v1/artworks?page=$page&limit=20&fields=id,title,artist_display,date_display,image_id,is_public_domain"
+        } else {
+            "https://api.artic.edu/api/v1/artworks/search?q=$encodedQuery&limit=20&fields=id,title,artist_display,date_display,image_id,is_public_domain"
+        }
+
+        val text = httpGet(url)
+        val data = JSONObject(text).optJSONArray("data") ?: return@withContext emptyList()
+        val result = mutableListOf<Painting>()
+
+        for (i in 0 until data.length()) {
+            val o = data.getJSONObject(i)
+            if (o.has("is_public_domain") && !o.optBoolean("is_public_domain", true)) continue
+            val imageId = o.str("image_id")
+            if (imageId.isBlank()) continue
+
+            val imageUrl = "https://www.artic.edu/iiif/2/$imageId/full/843,/0/default.jpg"
+            val artist = o.str("artist_display").ifBlank { UNKNOWN_ARTIST }
+
+            result.add(
+                Painting(
+                    title = o.str("title").ifBlank { "Untitled" },
+                    artist = artist,
+                    date = o.str("date_display"),
+                    museum = name,
+                    imageUrl = imageUrl
+                )
+            )
+        }
+        result
     }
 }

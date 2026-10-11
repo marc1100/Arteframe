@@ -9,8 +9,11 @@ import android.content.SharedPreferences
 data class AppSettings(
     val clevelandEnabled: Boolean = true,
     val metEnabled: Boolean = true,
+    val chicagoEnabled: Boolean = true,
     val intervalSeconds: Int = 15,
     val showCaptions: Boolean = true,
+    val kenBurnsEnabled: Boolean = true,
+    val parallaxEnabled: Boolean = true,
     val filterCategory: String = "ALL",
     val filterQuery: String = ""
 )
@@ -29,6 +32,10 @@ class SettingsManager(context: Context) {
         get() = prefs.getBoolean(KEY_MET, true)
         set(value) = prefs.edit().putBoolean(KEY_MET, value).apply()
 
+    var chicagoEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CHICAGO, true)
+        set(value) = prefs.edit().putBoolean(KEY_CHICAGO, value).apply()
+
     var intervalSeconds: Int
         get() = prefs.getInt(KEY_INTERVAL, 15)
         set(value) = prefs.edit().putInt(KEY_INTERVAL, value).apply()
@@ -36,6 +43,14 @@ class SettingsManager(context: Context) {
     var showCaptions: Boolean
         get() = prefs.getBoolean(KEY_SHOW_CAPTIONS, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_CAPTIONS, value).apply()
+
+    var kenBurnsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_KEN_BURNS, true)
+        set(value) = prefs.edit().putBoolean(KEY_KEN_BURNS, value).apply()
+
+    var parallaxEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PARALLAX, true)
+        set(value) = prefs.edit().putBoolean(KEY_PARALLAX, value).apply()
 
     var filterCategory: String
         get() = prefs.getString(KEY_FILTER_CATEGORY, "ALL") ?: "ALL"
@@ -49,8 +64,11 @@ class SettingsManager(context: Context) {
         return AppSettings(
             clevelandEnabled = clevelandEnabled,
             metEnabled = metEnabled,
+            chicagoEnabled = chicagoEnabled,
             intervalSeconds = intervalSeconds,
             showCaptions = showCaptions,
+            kenBurnsEnabled = kenBurnsEnabled,
+            parallaxEnabled = parallaxEnabled,
             filterCategory = filterCategory,
             filterQuery = filterQuery
         )
@@ -59,8 +77,11 @@ class SettingsManager(context: Context) {
     companion object {
         private const val KEY_CLEVELAND = "cleveland_enabled"
         private const val KEY_MET = "met_enabled"
+        private const val KEY_CHICAGO = "chicago_enabled"
         private const val KEY_INTERVAL = "interval_seconds"
         private const val KEY_SHOW_CAPTIONS = "show_captions"
+        private const val KEY_KEN_BURNS = "ken_burns_enabled"
+        private const val KEY_PARALLAX = "parallax_enabled"
         private const val KEY_FILTER_CATEGORY = "filter_category"
         private const val KEY_FILTER_QUERY = "filter_query"
     }
