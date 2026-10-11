@@ -1,0 +1,184 @@
+package com.example.picapp
+
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ErrorResult
+import coil.request.ImageRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val settingsManager = SettingsManager(this)
+
+        setContent {
+            var isSlideshowMode by remember { mutableStateOf(false) }
+
+            if (isSlideshowMode) {
+                BackHandler {
+                    isSlideshowMode = false
+                }
+                Slideshow(settings = settingsManager.getSettings())
+            } else {
+                SettingsScreen(
+                    settingsManager = settingsManager,
+                    onStartSlideshow = {
+                        isSlideshowMode = true
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun Slideshow(settings: AppSettings = AppSettings()) {
+    val context = LocalContext.current
+    var current by remember { mutableStateOf<Painting?>(null) }
+    var message by remember { mutableStateOf("Завантаження…") }
+
+    LaunchedEffect(settings) {
+        val sources = getEnabledSources(settings).ifEmpty { allSources }
+        val seen = HashSet<String>()          // вже показані картини
+        val queue = ArrayDeque<Painting>()    // черга картин, що чекають на показ
+
+        while (true) {
+            // 1. Поповнюємо чергу заздалегідь. 
+            // Беремо батчі від УСІХ увімкнених джерел та чергуємо їх по 1 картині.
+            if (queue.size < 5) {
+                if (seen.size > 2000) seen.clear()
+                var loadedAny = false
+                var lastError: Exception? = null
+
+                val loadedBatches = mutableListOf<List<Painting>>()
+                for (source in sources) {
+                    try {
+                        val batch = source.loadBatch().filter { seen.add(it.imageUrl) }
+                        if (batch.isNotEmpty()) {
+                            loadedBatches.add(batch)
+                            loadedAny = true
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        lastError = e
+                    }
+                }
+
+                if (loadedAny) {
+                    val interleaved = interleaveBatches(loadedBatches)
+                    interleaved.forEach { queue.addLast(it) }
+                } else if (queue.isEmpty()) {
+                    if (current == null) message = "Немає зв'язку, повторюю спробу…\n${lastError?.message ?: ""}"
+                    delay(10_000)
+                    continue
+                }
+            }
+
+            if (queue.isEmpty()) {
+                delay(2_000)
+                continue
+            }
+
+            // 2. Завантажуємо наступну картину ДО показу, щоб не було чорних пауз
+            val next = queue.removeFirst()
+            val result = context.imageLoader.execute(
+                ImageRequest.Builder(context).data(next.imageUrl).build()
+            )
+            if (result is ErrorResult) continue   // не завантажилась: беремо наступну
+
+            // 3. Показуємо і чекаємо
+            current = next
+            delay(settings.intervalSeconds * 1000L)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Crossfade(
+            targetState = current,
+            animationSpec = tween(1500),
+            label = "painting"
+        ) { p ->
+            if (p == null) {
+                Box(Modifier.fillMaxSize()) {
+                    Text(
+                        text = message,
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        modifier = Modifier.align(Alignment.Center).padding(48.dp)
+                    )
+                }
+            } else {
+                Box(Modifier.fillMaxSize()) {
+                    AsyncImage(
+                        model = p.imageUrl,
+                        contentDescription = p.title,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    if (settings.showCaptions) {
+                        Column(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color(0xCC000000))
+                                    )
+                                )
+                                .padding(horizontal = 48.dp, vertical = 32.dp)
+                        ) {
+                            Text(
+                                text = p.title,
+                                color = Color.White,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${p.artist}, ${p.date}",
+                                color = Color(0xFFDDDDDD),
+                                fontSize = 20.sp
+                            )
+                            Text(
+                                text = p.museum,
+                                color = Color(0xFF999999),
+                                fontSize = 16.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
