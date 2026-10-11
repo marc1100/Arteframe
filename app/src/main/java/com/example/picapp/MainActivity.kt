@@ -66,16 +66,15 @@ class MainActivity : ComponentActivity() {
 fun Slideshow(settings: AppSettings = AppSettings()) {
     val context = LocalContext.current
     var current by remember { mutableStateOf<Painting?>(null) }
-    var message by remember { mutableStateOf("Завантаження…") }
+    var message by remember { mutableStateOf("Loading...") }
 
     LaunchedEffect(settings) {
         val sources = getEnabledSources(settings).ifEmpty { allSources }
-        val seen = HashSet<String>()          // вже показані картини
-        val queue = ArrayDeque<Painting>()    // черга картин, що чекають на показ
+        val seen = HashSet<String>()          // Already displayed image URLs
+        val queue = ArrayDeque<Painting>()    // Queue of paintings waiting to be displayed
 
         while (true) {
-            // 1. Поповнюємо чергу заздалегідь. 
-            // Беремо батчі від УСІХ увімкнених джерел та чергуємо їх по 1 картині.
+            // 1. Refill queue in advance by fetching batches from all enabled sources
             if (queue.size < 5) {
                 if (seen.size > 2000) seen.clear()
                 var loadedAny = false
@@ -84,7 +83,7 @@ fun Slideshow(settings: AppSettings = AppSettings()) {
                 val loadedBatches = mutableListOf<List<Painting>>()
                 for (source in sources) {
                     try {
-                        val batch = source.loadBatch().filter { seen.add(it.imageUrl) }
+                        val batch = source.loadBatch(settings.filterQuery).filter { seen.add(it.imageUrl) }
                         if (batch.isNotEmpty()) {
                             loadedBatches.add(batch)
                             loadedAny = true
@@ -100,7 +99,7 @@ fun Slideshow(settings: AppSettings = AppSettings()) {
                     val interleaved = interleaveBatches(loadedBatches)
                     interleaved.forEach { queue.addLast(it) }
                 } else if (queue.isEmpty()) {
-                    if (current == null) message = "Немає зв'язку, повторюю спробу…\n${lastError?.message ?: ""}"
+                    if (current == null) message = "Connection error, retrying...\n${lastError?.message ?: ""}"
                     delay(10_000)
                     continue
                 }
@@ -111,14 +110,14 @@ fun Slideshow(settings: AppSettings = AppSettings()) {
                 continue
             }
 
-            // 2. Завантажуємо наступну картину ДО показу, щоб не було чорних пауз
+            // 2. Pre-cache next image before showing it to ensure smooth transition
             val next = queue.removeFirst()
             val result = context.imageLoader.execute(
                 ImageRequest.Builder(context).data(next.imageUrl).build()
             )
-            if (result is ErrorResult) continue   // не завантажилась: беремо наступну
+            if (result is ErrorResult) continue   // Image failed to load, pick next
 
-            // 3. Показуємо і чекаємо
+            // 3. Display and delay for configured interval
             current = next
             delay(settings.intervalSeconds * 1000L)
         }

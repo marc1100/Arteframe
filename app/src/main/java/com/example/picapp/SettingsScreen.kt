@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+data class FilterOption(
+    val label: String,
+    val query: String,
+    val group: String
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     settingsManager: SettingsManager,
@@ -45,12 +54,50 @@ fun SettingsScreen(
     var metEnabled by remember { mutableStateOf(settingsManager.metEnabled) }
     var intervalSeconds by remember { mutableIntStateOf(settingsManager.intervalSeconds) }
     var showCaptions by remember { mutableStateOf(settingsManager.showCaptions) }
+    var currentFilterQuery by remember { mutableStateOf(settingsManager.filterQuery) }
 
     val intervals = listOf(
-        10 to "10 сек",
-        15 to "15 сек",
-        30 to "30 сек",
-        60 to "1 хв"
+        10 to "10 sec",
+        15 to "15 sec",
+        30 to "30 sec",
+        60 to "1 min"
+    )
+
+    val filterGroups = listOf(
+        "All" to listOf(
+            FilterOption("All Artworks", "", "All")
+        ),
+        "Styles & Movements" to listOf(
+            FilterOption("Impressionism", "Impressionism", "Styles"),
+            FilterOption("Post-Impressionism", "Post-Impressionism", "Styles"),
+            FilterOption("Renaissance", "Renaissance", "Styles"),
+            FilterOption("Baroque", "Baroque", "Styles"),
+            FilterOption("Romanticism", "Romanticism", "Styles"),
+            FilterOption("Modern Art", "Modern Art", "Styles")
+        ),
+        "Famous Artists" to listOf(
+            FilterOption("Claude Monet", "Monet", "Artists"),
+            FilterOption("Vincent van Gogh", "Van Gogh", "Artists"),
+            FilterOption("Rembrandt", "Rembrandt", "Artists"),
+            FilterOption("Auguste Renoir", "Renoir", "Artists"),
+            FilterOption("Paul Cézanne", "Cezanne", "Artists"),
+            FilterOption("Edgar Degas", "Degas", "Artists"),
+            FilterOption("J.M.W. Turner", "Turner", "Artists")
+        ),
+        "Regions & Schools" to listOf(
+            FilterOption("French Art", "French", "Regions"),
+            FilterOption("Italian Art", "Italian", "Regions"),
+            FilterOption("Dutch & Flemish", "Dutch", "Regions"),
+            FilterOption("Japanese Art", "Japanese", "Regions"),
+            FilterOption("American Art", "American", "Regions")
+        ),
+        "Eras & Periods" to listOf(
+            FilterOption("15th-16th Century", "16th century", "Eras"),
+            FilterOption("17th Century", "17th century", "Eras"),
+            FilterOption("18th Century", "18th century", "Eras"),
+            FilterOption("19th Century", "19th century", "Eras"),
+            FilterOption("20th Century", "20th century", "Eras")
+        )
     )
 
     Column(
@@ -61,21 +108,21 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Text(
-            text = "Arteframe — Налаштування",
+            text = "Arteframe — Settings",
             color = Color.White,
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Картини відомих художників для вашого телевізора",
+            text = "Turn your TV into a fine art museum canvas",
             color = Color(0xFFAAAAAA),
             fontSize = 18.sp,
             modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
         )
 
-        // Секція: Музеї
+        // Section: Museums
         Text(
-            text = "Джерела картин",
+            text = "Museum Sources",
             color = Color(0xFFE0E0E0),
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold,
@@ -84,7 +131,7 @@ fun SettingsScreen(
 
         SettingSwitchRow(
             title = "Cleveland Museum of Art",
-            subtitle = "Вільна колекція Музею мистецтв Клівленда",
+            subtitle = "Free collection from the Cleveland Museum of Art",
             checked = clevelandEnabled,
             onCheckedChange = { checked ->
                 if (!checked && !metEnabled) return@SettingSwitchRow
@@ -97,7 +144,7 @@ fun SettingsScreen(
 
         SettingSwitchRow(
             title = "The Metropolitan Museum of Art (The Met)",
-            subtitle = "Вільна колекція музею Метрополітен, Нью-Йорк",
+            subtitle = "Free collection from The Met, New York",
             checked = metEnabled,
             onCheckedChange = { checked ->
                 if (!checked && !clevelandEnabled) return@SettingSwitchRow
@@ -108,9 +155,9 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Секція: Інтервал показу
+        // Section: Slide Interval
         Text(
-            text = "Інтервал зміни картин",
+            text = "Slide Interval",
             color = Color(0xFFE0E0E0),
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold,
@@ -155,9 +202,70 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Секція: Відображення підпису
+        // Section: Art Themes & Filters
         Text(
-            text = "Інформація про картину",
+            text = "Art Themes & Filters",
+            color = Color(0xFFE0E0E0),
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
+        filterGroups.forEach { (groupTitle, options) ->
+            Text(
+                text = groupTitle,
+                color = Color(0xFFB0B0B0),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
+            )
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+            ) {
+                options.forEach { option ->
+                    val isSelected = currentFilterQuery == option.query
+                    var isFocused by remember { mutableStateOf(false) }
+
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) Color(0xFF1565C0) else Color(0xFF2A2A2A)
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .onFocusChanged { isFocused = it.isFocused }
+                            .border(
+                                width = if (isFocused) 3.dp else 0.dp,
+                                color = if (isFocused) Color.White else Color.Transparent,
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable {
+                                currentFilterQuery = option.query
+                                settingsManager.filterCategory = option.group
+                                settingsManager.filterQuery = option.query
+                            }
+                    ) {
+                        Text(
+                            text = option.label,
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Section: Artwork Info
+        Text(
+            text = "Artwork Info",
             color = Color(0xFFE0E0E0),
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold,
@@ -165,8 +273,8 @@ fun SettingsScreen(
         )
 
         SettingSwitchRow(
-            title = "Показувати підпис",
-            subtitle = "Автор, рік створення, назва та музей у нижній частині екрана",
+            title = "Show caption",
+            subtitle = "Artist, creation year, title, and museum at the bottom of the screen",
             checked = showCaptions,
             onCheckedChange = { checked ->
                 showCaptions = checked
@@ -176,7 +284,7 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(36.dp))
 
-        // Кнопка: Попередній перегляд
+        // Button: Start Preview
         var buttonFocused by remember { mutableStateOf(false) }
         Button(
             onClick = onStartSlideshow,
@@ -194,7 +302,7 @@ fun SettingsScreen(
                 .height(56.dp)
         ) {
             Text(
-                text = "▶  Попередній перегляд",
+                text = "▶  Start Preview",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
