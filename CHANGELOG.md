@@ -2,10 +2,15 @@
 
 All notable changes to **Arteframe** will be documented in this file.
 
+## [1.2.1] - 2026-10-11
+
+### Added
+- **Art Filters**: Added new **Genres & Subjects** category for filtering artworks by *Portrait, Landscape, Still Life, and Marine / Seascape*.
+
 ## [1.2.0] - 2026-10-11
 
 ### Added
-- **Art Themes & Filters**: Added categorization and search filters for Famous Artists (Monet, Van Gogh, Rembrandt, Degas, Matisse, Vermeer, etc.), Styles & Movements (Impressionism, Baroque, Renaissance, Realism, etc.), Genres & Subjects (Portrait, Landscape, Still Life, Marine / Seascape), Regions, and Eras.
+- **Art Themes & Filters**: Added categorization and search filters for Famous Artists (Monet, Van Gogh, Rembrandt, Degas, Matisse, Vermeer, etc.), Styles & Movements (Impressionism, Baroque, Renaissance, Realism, etc.), Regions, and Eras.
 - **Visual Effects**: 
   - **Ken Burns Zoom Effect**: Smooth slow zoom-in animation on artworks during slideshow.
   - **Subtle Parallax Pan**: Gentle shifting movement across the canvas.

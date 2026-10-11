@@ -1,4 +1,4 @@
-# 🖼️ Arteframe (v1.2.0)
+# 🖼️ Arteframe (v1.2.1)
 
 **Arteframe** is an open-source Android TV and Android screensaver application that transforms your TV into a living digital art gallery. It displays high-resolution masterpieces of fine art from world-renowned open-access museum collections, complete with artwork details (artist, title, creation year, and museum).
 
@@ -13,7 +13,7 @@ All artworks are sourced directly from official museum open-access feeds under C
   - **The Metropolitan Museum of Art (The Met), New York**
   - **Art Institute of Chicago**
 - **Seamless Interleaving**: Alternates paintings smoothly 1-by-1 across active museum sources.
-- **Art Themes & Filters**: Filter by famous artists (Monet, Van Gogh, Rembrandt, Degas, Matisse, Vermeer, etc.), styles (Impressionism, Baroque, Renaissance, Realism, etc.), regions, and eras.
+- **Art Themes & Filters**: Filter by famous artists (Monet, Van Gogh, Rembrandt, Degas, Matisse, Vermeer, etc.), styles (Impressionism, Baroque, Renaissance, Realism, etc.), genres & subjects (Portrait, Landscape, Still Life, Marine / Seascape), regions, and eras.
 - **Visual Effects**: 
   - **Ken Burns Zoom Effect**: Smooth slow zoom-in animation on artworks.
   - **Subtle Parallax Pan**: Gentle shifting movement across the canvas.
