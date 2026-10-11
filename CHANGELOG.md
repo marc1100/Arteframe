@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to **Arteframe** will be documented in this file.
+
+## [1.2.0] - 2026-10-11
+
+### Added
+- **Art Themes & Filters**: Added categorization and search filters for Famous Artists (Monet, Van Gogh, Rembrandt, Degas, Matisse, Vermeer, etc.), Styles & Movements (Impressionism, Baroque, Renaissance, Realism, etc.), Regions, and Eras.
+- **Visual Effects**: 
+  - **Ken Burns Zoom Effect**: Smooth slow zoom-in animation on artworks during slideshow.
+  - **Subtle Parallax Pan**: Gentle shifting movement across the canvas.
+  - Toggle switches in the Settings screen to independently enable/disable visual effects.
+- **Museum Sources**: Integrated 3 reliable, keyless, open CC0 museum feeds:
+  - Cleveland Museum of Art
+  - The Metropolitan Museum of Art (The Met)
+  - Art Institute of Chicago
+- **Android TV Integration**: 
+  - Leanback Launcher icon support.
+  - Native DreamService screensaver integration with direct settings shortcut (`settingsActivity`).
+- **Git Repository Hygiene**: Fully ignored `.idea/` folder in `.gitignore` to prevent branch-switching conflicts permanently.
+
+## [1.0.0] - 2026-10-11
+
+### Added
+- Initial release of **Arteframe** (formerly Picapp).
+- Fullscreen slideshow with smooth crossfade transitions.
+- TV-optimized Settings menu with D-pad navigation.
+- Persistent preferences via SharedPreferences.
