@@ -106,6 +106,12 @@ fun SettingsScreen(
             FilterOption("18th Century", "18th century", "Eras"),
             FilterOption("19th Century", "19th century", "Eras"),
             FilterOption("20th Century", "20th century", "Eras")
+        ),
+        "Genres & Subjects" to listOf(
+            FilterOption("Portrait", "portrait", "Genres"),
+            FilterOption("Landscape", "landscape", "Genres"),
+            FilterOption("Still Life", "still life", "Genres"),
+            FilterOption("Marine / Seascape", "marine", "Genres")
         )
     )
 
