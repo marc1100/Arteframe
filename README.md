@@ -1,4 +1,4 @@
-# 🖼️ Arteframe (v1.2.1)
+# 🖼️ Arteframe (v1.2.3)
 
 **Arteframe** is an open-source Android TV and Android screensaver application that transforms your TV into a living digital art gallery. It displays high-resolution masterpieces of fine art from world-renowned open-access museum collections, complete with artwork details (artist, title, creation year, and museum).
 

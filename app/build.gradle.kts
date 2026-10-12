@@ -13,8 +13,8 @@ android {
         applicationId = "com.example.picapp"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2.1"
+        versionCode = 4
+        versionName = "1.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

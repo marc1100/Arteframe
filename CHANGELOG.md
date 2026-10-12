@@ -2,6 +2,13 @@
 
 All notable changes to **Arteframe** will be documented in this file.
 
+## [1.2.3] - 2026-10-11
+
+### Added
+- **Artistic Cold Startup Splash Screen**: System window background now displays the dark `#121212` background with the centered golden-framed Arteframe logo on cold app startup, eliminating white flashes completely.
+- **Rotating Loading Quotes**: Added 10 witty art-themed loading quotes changing smoothly during slideshow startup.
+- **Custom App Branding & Banner**: Custom AI-generated gold picture frame launcher icon and 16:9 widescreen TV banner.
+
 ## [1.2.1] - 2026-10-11
 
 ### Added
