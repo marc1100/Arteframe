@@ -12,6 +12,7 @@ All artworks are sourced directly from official museum open-access feeds under C
   - **Cleveland Museum of Art**
   - **The Metropolitan Museum of Art (The Met), New York**
   - **Art Institute of Chicago**
+  - **V&A Museum London (Victoria and Albert Museum)**
 - **Seamless Interleaving**: Alternates paintings smoothly 1-by-1 across active museum sources.
 - **Art Themes & Filters**: Filter by famous artists (Monet, Van Gogh, Rembrandt, Degas, Matisse, Vermeer, etc.), styles (Impressionism, Baroque, Renaissance, Realism, etc.), genres & subjects (Portrait, Landscape, Still Life, Marine / Seascape), regions, and eras.
 - **Visual Effects**: 

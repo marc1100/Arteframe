@@ -53,6 +53,7 @@ fun SettingsScreen(
     var clevelandEnabled by remember { mutableStateOf(settingsManager.clevelandEnabled) }
     var metEnabled by remember { mutableStateOf(settingsManager.metEnabled) }
     var chicagoEnabled by remember { mutableStateOf(settingsManager.chicagoEnabled) }
+    var vaMuseumEnabled by remember { mutableStateOf(settingsManager.vaMuseumEnabled) }
     var intervalSeconds by remember { mutableIntStateOf(settingsManager.intervalSeconds) }
     var showCaptions by remember { mutableStateOf(settingsManager.showCaptions) }
     var kenBurnsEnabled by remember { mutableStateOf(settingsManager.kenBurnsEnabled) }
@@ -149,7 +150,7 @@ fun SettingsScreen(
             subtitle = "Free CC0 collection from the Cleveland Museum of Art",
             checked = clevelandEnabled,
             onCheckedChange = { checked ->
-                if (!checked && !metEnabled && !chicagoEnabled) return@SettingSwitchRow
+                if (!checked && !metEnabled && !chicagoEnabled && !vaMuseumEnabled) return@SettingSwitchRow
                 clevelandEnabled = checked
                 settingsManager.clevelandEnabled = checked
             }
@@ -162,7 +163,7 @@ fun SettingsScreen(
             subtitle = "Free CC0 collection from The Met, New York",
             checked = metEnabled,
             onCheckedChange = { checked ->
-                if (!checked && !clevelandEnabled && !chicagoEnabled) return@SettingSwitchRow
+                if (!checked && !clevelandEnabled && !chicagoEnabled && !vaMuseumEnabled) return@SettingSwitchRow
                 metEnabled = checked
                 settingsManager.metEnabled = checked
             }
@@ -175,9 +176,22 @@ fun SettingsScreen(
             subtitle = "Free CC0 collection from the Art Institute of Chicago",
             checked = chicagoEnabled,
             onCheckedChange = { checked ->
-                if (!checked && !clevelandEnabled && !metEnabled) return@SettingSwitchRow
+                if (!checked && !clevelandEnabled && !metEnabled && !vaMuseumEnabled) return@SettingSwitchRow
                 chicagoEnabled = checked
                 settingsManager.chicagoEnabled = checked
+            }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingSwitchRow(
+            title = "V&A Museum London",
+            subtitle = "Free open access collection from Victoria and Albert Museum",
+            checked = vaMuseumEnabled,
+            onCheckedChange = { checked ->
+                if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled) return@SettingSwitchRow
+                vaMuseumEnabled = checked
+                settingsManager.vaMuseumEnabled = checked
             }
         )
 

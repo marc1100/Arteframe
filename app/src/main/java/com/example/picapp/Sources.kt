@@ -34,7 +34,8 @@ interface PaintingSource {
 val allSources: List<PaintingSource> = listOf(
     ClevelandSource,
     MetSource,
-    ChicagoSource
+    ChicagoSource,
+    VAMuseumSource
 )
 
 /** Get active sources based on user settings. */
@@ -43,6 +44,7 @@ fun getEnabledSources(settings: AppSettings): List<PaintingSource> {
     if (settings.clevelandEnabled) list.add(ClevelandSource)
     if (settings.metEnabled) list.add(MetSource)
     if (settings.chicagoEnabled) list.add(ChicagoSource)
+    if (settings.vaMuseumEnabled) list.add(VAMuseumSource)
     return list
 }
 
@@ -219,6 +221,54 @@ object ChicagoSource : PaintingSource {
                     title = o.str("title").ifBlank { "Untitled" },
                     artist = artist,
                     date = o.str("date_display"),
+                    museum = name,
+                    imageUrl = imageUrl
+                )
+            )
+        }
+        result
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Victoria and Albert Museum (V&A), London. (Open Access, No Key required)
+// ---------------------------------------------------------------------------
+object VAMuseumSource : PaintingSource {
+    override val name = "V&A Museum London"
+
+    override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
+        val encodedQuery = if (filterQuery.isNotBlank()) URLEncoder.encode(filterQuery, "UTF-8") else ""
+        val page = (1..100).random()
+
+        val url = if (encodedQuery.isBlank()) {
+            "https://api.vam.ac.uk/v2/objects/search?images=true&category=painting&page_size=20&page=$page"
+        } else {
+            "https://api.vam.ac.uk/v2/objects/search?images=true&category=painting&q=$encodedQuery&page_size=20"
+        }
+
+        val text = httpGet(url)
+        val records = JSONObject(text).optJSONArray("records") ?: return@withContext emptyList()
+        val result = mutableListOf<Painting>()
+
+        for (i in 0 until records.length()) {
+            val rec = records.getJSONObject(i)
+            val fields = rec.optJSONObject("fields") ?: continue
+            val imageId = fields.str("primaryImageId")
+            if (imageId.isBlank()) continue
+
+            val imageUrl = "https://framemark.vam.ac.uk/collections/$imageId/full/843,/0/default.jpg"
+            val title = fields.str("title").ifBlank { "Untitled" }
+
+            val primaryMaker = fields.optJSONObject("primaryMaker")
+            val artist = primaryMaker?.str("name")?.ifBlank { UNKNOWN_ARTIST } ?: UNKNOWN_ARTIST
+
+            val year = fields.str("year_made").ifBlank { fields.str("date_text") }
+
+            result.add(
+                Painting(
+                    title = title,
+                    artist = artist,
+                    date = year,
                     museum = name,
                     imageUrl = imageUrl
                 )
