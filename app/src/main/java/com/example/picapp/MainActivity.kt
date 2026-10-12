@@ -46,20 +46,34 @@ class MainActivity : ComponentActivity() {
         val settingsManager = SettingsManager(this)
 
         setContent {
+            var isInitialSplash by remember { mutableStateOf(true) }
             var isSlideshowMode by remember { mutableStateOf(false) }
 
-            if (isSlideshowMode) {
-                BackHandler {
-                    isSlideshowMode = false
-                }
-                Slideshow(settings = settingsManager.getSettings())
-            } else {
-                SettingsScreen(
-                    settingsManager = settingsManager,
-                    onStartSlideshow = {
-                        isSlideshowMode = true
+            LaunchedEffect(Unit) {
+                delay(2500)
+                isInitialSplash = false
+            }
+
+            Crossfade(
+                targetState = isInitialSplash,
+                animationSpec = tween(800),
+                label = "appStartup"
+            ) { splash ->
+                if (splash) {
+                    LoadingSplash()
+                } else if (isSlideshowMode) {
+                    BackHandler {
+                        isSlideshowMode = false
                     }
-                )
+                    Slideshow(settings = settingsManager.getSettings())
+                } else {
+                    SettingsScreen(
+                        settingsManager = settingsManager,
+                        onStartSlideshow = {
+                            isSlideshowMode = true
+                        }
+                    )
+                }
             }
         }
     }
