@@ -170,14 +170,7 @@ fun Slideshow(settings: AppSettings = AppSettings()) {
             label = "painting"
         ) { p ->
             if (p == null) {
-                Box(Modifier.fillMaxSize()) {
-                    Text(
-                        text = message,
-                        color = Color.White,
-                        fontSize = 24.sp,
-                        modifier = Modifier.align(Alignment.Center).padding(48.dp)
-                    )
-                }
+                LoadingSplash(statusMessage = message)
             } else {
                 Box(Modifier.fillMaxSize()) {
                     AsyncImage(
