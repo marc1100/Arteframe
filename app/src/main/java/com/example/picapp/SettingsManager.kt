@@ -10,7 +10,6 @@ data class AppSettings(
     val clevelandEnabled: Boolean = true,
     val metEnabled: Boolean = true,
     val chicagoEnabled: Boolean = true,
-    val vaMuseumEnabled: Boolean = true,
     val intervalSeconds: Int = 15,
     val showCaptions: Boolean = true,
     val kenBurnsEnabled: Boolean = true,
@@ -36,10 +35,6 @@ class SettingsManager(context: Context) {
     var chicagoEnabled: Boolean
         get() = prefs.getBoolean(KEY_CHICAGO, true)
         set(value) = prefs.edit().putBoolean(KEY_CHICAGO, value).apply()
-
-    var vaMuseumEnabled: Boolean
-        get() = prefs.getBoolean(KEY_VA, true)
-        set(value) = prefs.edit().putBoolean(KEY_VA, value).apply()
 
     var intervalSeconds: Int
         get() = prefs.getInt(KEY_INTERVAL, 15)
@@ -70,7 +65,6 @@ class SettingsManager(context: Context) {
             clevelandEnabled = clevelandEnabled,
             metEnabled = metEnabled,
             chicagoEnabled = chicagoEnabled,
-            vaMuseumEnabled = vaMuseumEnabled,
             intervalSeconds = intervalSeconds,
             showCaptions = showCaptions,
             kenBurnsEnabled = kenBurnsEnabled,
@@ -84,7 +78,6 @@ class SettingsManager(context: Context) {
         private const val KEY_CLEVELAND = "cleveland_enabled"
         private const val KEY_MET = "met_enabled"
         private const val KEY_CHICAGO = "chicago_enabled"
-        private const val KEY_VA = "va_enabled"
         private const val KEY_INTERVAL = "interval_seconds"
         private const val KEY_SHOW_CAPTIONS = "show_captions"
         private const val KEY_KEN_BURNS = "ken_burns_enabled"

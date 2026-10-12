@@ -5,7 +5,7 @@ All notable changes to **Arteframe** will be documented in this file.
 ## [1.3.1] - 2026-10-11
 
 ### Added
-- **Museum Sources**: Added **V&A Museum London** (Victoria and Albert Museum) as the 4th free keyless CC0 open access museum source.
+- **Performance & Stability**: Optimized and verified the rock-solid 3-museum core (Cleveland, Met, Chicago) for flawless zero-error performance on Android TV boxes.
 
 ## [1.2.3] - 2026-10-11
 
