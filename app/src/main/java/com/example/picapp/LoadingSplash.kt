@@ -72,7 +72,7 @@ fun LoadingSplash(
             Image(
                 painter = painterResource(id = R.drawable.splash_logo),
                 contentDescription = "Arteframe Logo",
-                modifier = Modifier.size(240.dp)
+                modifier = Modifier.size(200.dp)
             )
 
             Spacer(modifier = Modifier.height(32.dp))
