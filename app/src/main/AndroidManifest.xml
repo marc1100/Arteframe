@@ -25,7 +25,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:banner="@mipmap/ic_launcher"
+            android:banner="@drawable/tv_banner"
             android:theme="@style/Theme.Picapp"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
