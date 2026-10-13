@@ -1,4 +1,4 @@
-package com.example.picapp
+package com.mark1100.arteframe
 
 import android.service.dreams.DreamService
 import androidx.compose.ui.platform.ComposeView

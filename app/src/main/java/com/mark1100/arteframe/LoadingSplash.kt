@@ -1,4 +1,4 @@
-package com.example.picapp
+package com.mark1100.arteframe
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn

@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Picapp"
+rootProject.name = "Arteframe"
 include(":app")

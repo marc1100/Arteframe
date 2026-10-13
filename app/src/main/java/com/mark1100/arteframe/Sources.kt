@@ -1,4 +1,4 @@
-package com.example.picapp
+package com.mark1100.arteframe
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

@@ -1,4 +1,4 @@
-package com.example.picapp
+package com.mark1100.arteframe
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

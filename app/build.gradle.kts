@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.picapp"
+    namespace = "com.mark1100.arteframe"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.picapp"
+        applicationId = "com.mark1100.arteframe"
         minSdk = 26
         targetSdk = 37
         versionCode = 5

@@ -1,4 +1,4 @@
-package com.example.picapp
+package com.mark1100.arteframe
 
 import android.content.Context
 import android.content.SharedPreferences

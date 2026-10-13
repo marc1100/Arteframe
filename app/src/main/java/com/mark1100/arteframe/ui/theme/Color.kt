@@ -1,4 +1,4 @@
-package com.example.picapp.ui.theme
+package com.mark1100.arteframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
