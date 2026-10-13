@@ -177,7 +177,7 @@ fun Slideshow(settings: AppSettings = AppSettings()) {
             )
             if (result is ErrorResult) continue   // Image failed to load, pick next
 
-            // 3. Display and delay for configured interval
+            // 3. Distance / display delay
             current = next
             delay(settings.intervalSeconds * 1000L)
         }
