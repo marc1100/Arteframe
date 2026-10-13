@@ -46,20 +46,40 @@ class MainActivity : ComponentActivity() {
         val settingsManager = SettingsManager(this)
 
         setContent {
+            var isLoading by remember { mutableStateOf(true) }
             var isSlideshowMode by remember { mutableStateOf(false) }
 
-            if (isSlideshowMode) {
-                BackHandler {
-                    isSlideshowMode = false
-                }
-                Slideshow(settings = settingsManager.getSettings())
-            } else {
-                SettingsScreen(
-                    settingsManager = settingsManager,
-                    onStartSlideshow = {
-                        isSlideshowMode = true
+            LaunchedEffect(Unit) {
+                delay(2000)
+                isLoading = false
+            }
+
+            Crossfade(
+                targetState = when {
+                    isLoading -> "loading"
+                    isSlideshowMode -> "slideshow"
+                    else -> "settings"
+                },
+                animationSpec = tween(600),
+                label = "screenTransition"
+            ) { state ->
+                when (state) {
+                    "loading" -> LoadingSplash()
+                    "slideshow" -> {
+                        BackHandler {
+                            isSlideshowMode = false
+                        }
+                        Slideshow(settings = settingsManager.getSettings())
                     }
-                )
+                    else -> {
+                        SettingsScreen(
+                            settingsManager = settingsManager,
+                            onStartSlideshow = {
+                                isSlideshowMode = true
+                            }
+                        )
+                    }
+                }
             }
         }
     }
