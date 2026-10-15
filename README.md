@@ -1,4 +1,4 @@
-# 🖼️ Arteframe (v1.3.1)
+# 🖼️ Arteframe (v1.3.2)
 
 **Arteframe** is an open-source Android TV and Android screensaver application that transforms your TV into a living digital art gallery. It displays high-resolution masterpieces of fine art from world-renowned open-access museum collections, complete with artwork details (artist, title, creation year, and museum).
 
@@ -13,6 +13,15 @@ All artworks are sourced directly from official museum open-access feeds under C
   - **The Metropolitan Museum of Art (The Met), New York**
   - **Art Institute of Chicago**
 - **Seamless Interleaving**: Alternates paintings smoothly 1-by-1 across active museum sources.
+- **In-Slideshow TV Remote Controls**:
+  - **Pause / Resume**: Press `DPAD_DOWN` to focus bottom-right pause badge, `OK / ENTER` or media play-pause button to pause/resume.
+  - **Manual Slide Navigation**: `DPAD_RIGHT` skips to the next artwork immediately; `DPAD_LEFT` navigates back through session artwork history.
+- **Favorites Collection (Bookmarks)**:
+  - Star icon in top-right corner (`DPAD_UP` to focus, `OK / ENTER` to add/remove yellow star `★`).
+  - Dedicated **`"⭐ Play Favorites Only"`** mode in Settings to stream exclusively your saved favorite artworks.
+- **Auto-Hide UI Overlays & Captions**:
+  - Controls (Pause badge & Star icon) automatically fade out after 3 seconds of remote inactivity.
+  - Captions automatically fade out after 5 seconds for clean full-screen viewing; configurable in Settings (`Auto-hide after 5 sec`, `Show always`, `Disabled`).
 - **Art Themes & Filters**: Filter by famous artists (Monet, Van Gogh, Rembrandt, Degas, Matisse, Vermeer, etc.), styles (Impressionism, Baroque, Renaissance, Realism, etc.), genres & subjects (Portrait, Landscape, Still Life, Marine / Seascape), regions, and eras.
 - **Visual Effects**: 
   - **Ken Burns Zoom Effect**: Smooth slow zoom-in animation on artworks.
