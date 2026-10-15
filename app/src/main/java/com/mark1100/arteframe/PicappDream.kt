@@ -46,8 +46,8 @@ class PicappDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner, Vie
         decor.setViewTreeSavedStateRegistryOwner(this)
         decor.setViewTreeViewModelStoreOwner(this)
 
-        val settings = SettingsManager(this).getSettings()
-        setContentView(ComposeView(this).apply { setContent { Slideshow(settings = settings) } })
+        val settingsManager = SettingsManager(this)
+        setContentView(ComposeView(this).apply { setContent { Slideshow(settingsManager = settingsManager) } })
 
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)

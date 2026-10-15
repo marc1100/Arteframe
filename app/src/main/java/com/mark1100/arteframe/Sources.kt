@@ -1,5 +1,6 @@
 package com.mark1100.arteframe
 
+import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -30,7 +31,7 @@ interface PaintingSource {
     suspend fun loadBatch(filterQuery: String = ""): List<Painting>
 }
 
-/** All available museum sources (reliable, keyless, open CC0 access). */
+/** All available museum sources (reliable, keyless, open CC0 / CC BY access). */
 val allSources: List<PaintingSource> = listOf(
     ClevelandSource,
     MetSource,
@@ -38,12 +39,31 @@ val allSources: List<PaintingSource> = listOf(
 )
 
 /** Get active sources based on user settings. */
-fun getEnabledSources(settings: AppSettings): List<PaintingSource> {
+fun getEnabledSources(settings: AppSettings, context: Context? = null): List<PaintingSource> {
+    if (settings.favoritesOnlyEnabled && context != null) {
+        return listOf(FavoritesSource(context))
+    }
     val list = mutableListOf<PaintingSource>()
     if (settings.clevelandEnabled) list.add(ClevelandSource)
     if (settings.metEnabled) list.add(MetSource)
     if (settings.chicagoEnabled) list.add(ChicagoSource)
     return list
+}
+
+/** Favorites source returning user's saved favorite artworks. */
+class FavoritesSource(private val context: Context) : PaintingSource {
+    override val name = "Favorites"
+
+    override suspend fun loadBatch(filterQuery: String): List<Painting> {
+        val manager = SettingsManager(context)
+        val list = manager.getFavorites()
+        if (filterQuery.isBlank()) return list
+        val qClean = filterQuery.trim()
+        return list.filter {
+            it.title.contains(qClean, ignoreCase = true) ||
+                    it.artist.contains(qClean, ignoreCase = true)
+        }
+    }
 }
 
 /** Interleaves paintings from multiple sources 1-by-1. */
@@ -90,7 +110,7 @@ object ClevelandSource : PaintingSource {
 
     override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
         val encodedQuery = if (filterQuery.isNotBlank()) URLEncoder.encode(filterQuery, "UTF-8") else ""
-        val skip = if (encodedQuery.isBlank()) (0..3900).random() else (0..40).random()
+        val skip = if (encodedQuery.isBlank()) (0..3900).random() else (0..20).random()
 
         val url = if (encodedQuery.isBlank()) {
             "https://openaccess-api.clevelandart.org/api/artworks/" +
@@ -102,7 +122,12 @@ object ClevelandSource : PaintingSource {
                     "&fields=title,creation_date,creators,images"
         }
 
-        val text = httpGet(url)
+        val text = try {
+            httpGet(url)
+        } catch (e: Exception) {
+            return@withContext emptyList()
+        }
+
         val data = JSONObject(text).optJSONArray("data") ?: return@withContext emptyList()
         val result = mutableListOf<Painting>()
         for (i in 0 until data.length()) {
@@ -150,7 +175,12 @@ object MetSource : PaintingSource {
             "$SEARCH?hasImages=true&medium=Paintings&q=$encodedQuery"
         }
 
-        val jsonText = httpGet(searchUrl)
+        val jsonText = try {
+            httpGet(searchUrl)
+        } catch (e: Exception) {
+            return@withContext emptyList()
+        }
+
         val idsArray = JSONObject(jsonText).optJSONArray("objectIDs") ?: return@withContext emptyList()
         val total = idsArray.length()
         if (total == 0) return@withContext emptyList()
@@ -202,7 +232,12 @@ object ChicagoSource : PaintingSource {
             "https://api.artic.edu/api/v1/artworks/search?q=$encodedQuery&limit=20&fields=id,title,artist_display,date_display,image_id,is_public_domain"
         }
 
-        val text = httpGet(url)
+        val text = try {
+            httpGet(url)
+        } catch (e: Exception) {
+            return@withContext emptyList()
+        }
+
         val data = JSONObject(text).optJSONArray("data") ?: return@withContext emptyList()
         val result = mutableListOf<Painting>()
 

@@ -2,6 +2,8 @@ package com.mark1100.arteframe
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * App settings model.
@@ -10,7 +12,9 @@ data class AppSettings(
     val clevelandEnabled: Boolean = true,
     val metEnabled: Boolean = true,
     val chicagoEnabled: Boolean = true,
+    val favoritesOnlyEnabled: Boolean = false,
     val intervalSeconds: Int = 15,
+    val captionMode: String = "AUTO_HIDE", // "AUTO_HIDE", "ALWAYS", "OFF"
     val showCaptions: Boolean = true,
     val kenBurnsEnabled: Boolean = true,
     val parallaxEnabled: Boolean = true,
@@ -36,13 +40,23 @@ class SettingsManager(context: Context) {
         get() = prefs.getBoolean(KEY_CHICAGO, true)
         set(value) = prefs.edit().putBoolean(KEY_CHICAGO, value).apply()
 
+    var favoritesOnlyEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FAVORITES_ONLY, false)
+        set(value) = prefs.edit().putBoolean(KEY_FAVORITES_ONLY, value).apply()
+
     var intervalSeconds: Int
         get() = prefs.getInt(KEY_INTERVAL, 15)
         set(value) = prefs.edit().putInt(KEY_INTERVAL, value).apply()
 
+    var captionMode: String
+        get() = prefs.getString(KEY_CAPTION_MODE, "AUTO_HIDE") ?: "AUTO_HIDE"
+        set(value) = prefs.edit().putString(KEY_CAPTION_MODE, value).apply()
+
     var showCaptions: Boolean
-        get() = prefs.getBoolean(KEY_SHOW_CAPTIONS, true)
-        set(value) = prefs.edit().putBoolean(KEY_SHOW_CAPTIONS, value).apply()
+        get() = captionMode != "OFF"
+        set(value) {
+            captionMode = if (value) "AUTO_HIDE" else "OFF"
+        }
 
     var kenBurnsEnabled: Boolean
         get() = prefs.getBoolean(KEY_KEN_BURNS, true)
@@ -60,12 +74,70 @@ class SettingsManager(context: Context) {
         get() = prefs.getString(KEY_FILTER_QUERY, "") ?: ""
         set(value) = prefs.edit().putString(KEY_FILTER_QUERY, value).apply()
 
+    fun getFavorites(): List<Painting> {
+        val jsonStr = prefs.getString(KEY_FAVORITES, "[]") ?: "[]"
+        val result = mutableListOf<Painting>()
+        try {
+            val array = JSONArray(jsonStr)
+            for (i in 0 until array.length()) {
+                val o = array.getJSONObject(i)
+                result.add(
+                    Painting(
+                        title = o.optString("title", "Untitled"),
+                        artist = o.optString("artist", "Unknown Artist"),
+                        date = o.optString("date", ""),
+                        museum = o.optString("museum", ""),
+                        imageUrl = o.optString("imageUrl", "")
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            // Ignore parse errors
+        }
+        return result
+    }
+
+    fun isFavorite(painting: Painting): Boolean {
+        if (painting.imageUrl.isBlank()) return false
+        val favorites = getFavorites()
+        return favorites.any { it.imageUrl == painting.imageUrl }
+    }
+
+    fun toggleFavorite(painting: Painting): Boolean {
+        if (painting.imageUrl.isBlank()) return false
+        val favorites = getFavorites().toMutableList()
+        val existingIndex = favorites.indexOfFirst { it.imageUrl == painting.imageUrl }
+        val isNowFav: Boolean
+        if (existingIndex >= 0) {
+            favorites.removeAt(existingIndex)
+            isNowFav = false
+        } else {
+            favorites.add(painting)
+            isNowFav = true
+        }
+
+        val array = JSONArray()
+        for (p in favorites) {
+            val o = JSONObject()
+            o.put("title", p.title)
+            o.put("artist", p.artist)
+            o.put("date", p.date)
+            o.put("museum", p.museum)
+            o.put("imageUrl", p.imageUrl)
+            array.put(o)
+        }
+        prefs.edit().putString(KEY_FAVORITES, array.toString()).apply()
+        return isNowFav
+    }
+
     fun getSettings(): AppSettings {
         return AppSettings(
             clevelandEnabled = clevelandEnabled,
             metEnabled = metEnabled,
             chicagoEnabled = chicagoEnabled,
+            favoritesOnlyEnabled = favoritesOnlyEnabled,
             intervalSeconds = intervalSeconds,
+            captionMode = captionMode,
             showCaptions = showCaptions,
             kenBurnsEnabled = kenBurnsEnabled,
             parallaxEnabled = parallaxEnabled,
@@ -78,8 +150,10 @@ class SettingsManager(context: Context) {
         private const val KEY_CLEVELAND = "cleveland_enabled"
         private const val KEY_MET = "met_enabled"
         private const val KEY_CHICAGO = "chicago_enabled"
+        private const val KEY_FAVORITES_ONLY = "favorites_only_enabled"
+        private const val KEY_FAVORITES = "favorites_json"
         private const val KEY_INTERVAL = "interval_seconds"
-        private const val KEY_SHOW_CAPTIONS = "show_captions"
+        private const val KEY_CAPTION_MODE = "caption_mode"
         private const val KEY_KEN_BURNS = "ken_burns_enabled"
         private const val KEY_PARALLAX = "parallax_enabled"
         private const val KEY_FILTER_CATEGORY = "filter_category"

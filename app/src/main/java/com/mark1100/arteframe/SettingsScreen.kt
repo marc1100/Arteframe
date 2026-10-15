@@ -53,17 +53,26 @@ fun SettingsScreen(
     var clevelandEnabled by remember { mutableStateOf(settingsManager.clevelandEnabled) }
     var metEnabled by remember { mutableStateOf(settingsManager.metEnabled) }
     var chicagoEnabled by remember { mutableStateOf(settingsManager.chicagoEnabled) }
+    var favoritesOnlyEnabled by remember { mutableStateOf(settingsManager.favoritesOnlyEnabled) }
     var intervalSeconds by remember { mutableIntStateOf(settingsManager.intervalSeconds) }
-    var showCaptions by remember { mutableStateOf(settingsManager.showCaptions) }
+    var captionMode by remember { mutableStateOf(settingsManager.captionMode) }
     var kenBurnsEnabled by remember { mutableStateOf(settingsManager.kenBurnsEnabled) }
     var parallaxEnabled by remember { mutableStateOf(settingsManager.parallaxEnabled) }
     var currentFilterQuery by remember { mutableStateOf(settingsManager.filterQuery) }
+
+    val favoritesCount = remember { settingsManager.getFavorites().size }
 
     val intervals = listOf(
         10 to "10 sec",
         15 to "15 sec",
         30 to "30 sec",
         60 to "1 min"
+    )
+
+    val captionModes = listOf(
+        "AUTO_HIDE" to "Auto-hide after 5 sec",
+        "ALWAYS" to "Show always",
+        "OFF" to "Disabled"
     )
 
     val filterGroups = listOf(
@@ -134,6 +143,28 @@ fun SettingsScreen(
             fontSize = 18.sp,
             modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
         )
+
+        // Section: Favorites
+        Text(
+            text = "Favorites Collection",
+            color = Color(0xFFE0E0E0),
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
+        SettingSwitchRow(
+            title = "⭐ Play Favorites Only ($favoritesCount saved)",
+            subtitle = if (favoritesCount > 0) "Display only your saved favorite artworks" else "No favorite artworks saved yet. Star artworks during slideshow!",
+            checked = favoritesOnlyEnabled,
+            onCheckedChange = { checked ->
+                if (checked && favoritesCount == 0) return@SettingSwitchRow
+                favoritesOnlyEnabled = checked
+                settingsManager.favoritesOnlyEnabled = checked
+            }
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
 
         // Section: Museums
         Text(
@@ -324,24 +355,50 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Section: Artwork Info
+        // Section: Artwork Info & Captions
         Text(
-            text = "Artwork Info",
+            text = "Artwork Info & Captions",
             color = Color(0xFFE0E0E0),
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(bottom = 12.dp)
         )
 
-        SettingSwitchRow(
-            title = "Show caption",
-            subtitle = "Artist, creation year, title, and museum at the bottom of the screen",
-            checked = showCaptions,
-            onCheckedChange = { checked ->
-                showCaptions = checked
-                settingsManager.showCaptions = checked
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            captionModes.forEach { (modeKey, label) ->
+                val isSelected = captionMode == modeKey
+                var isFocused by remember { mutableStateOf(false) }
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isSelected) Color(0xFF388E3C) else Color(0xFF2A2A2A)
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .onFocusChanged { isFocused = it.isFocused }
+                        .border(
+                            width = if (isFocused) 3.dp else 0.dp,
+                            color = if (isFocused) Color.White else Color.Transparent,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .clickable {
+                            captionMode = modeKey
+                            settingsManager.captionMode = modeKey
+                        }
+                ) {
+                    Text(
+                        text = label,
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                    )
+                }
             }
-        )
+        }
 
         Spacer(modifier = Modifier.height(36.dp))
 
