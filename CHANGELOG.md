@@ -2,6 +2,15 @@
 
 All notable changes to **Arteframe** will be documented in this file.
 
+## [1.3.2] - 2026-10-15
+
+### Added
+- **Pause & Resume Controls**: Added TV D-pad controls for pausing and resuming slideshows (`DPAD_DOWN` to focus bottom-right pause badge, `DPAD_CENTER / ENTER` or `Media Play-Pause` to toggle).
+- **Manual Slide Navigation**: Added D-pad Left (`DPAD_LEFT`) to view previous artwork history and D-pad Right (`DPAD_RIGHT`) to skip to the next artwork immediately.
+- **Favorites Collection (Bookmarks)**: Star icon in top-right corner (`DPAD_UP` to focus, `DPAD_CENTER` to toggle yellow star `★`). Persistent favorites storage in SharedPreferences and new `"⭐ Play Favorites Only"` mode in Settings.
+- **Auto-Hide UI Overlays**: Controls (Pause badge & Star icon) automatically fade out after 3 seconds of remote inactivity.
+- **Auto-Hide Captions**: Artwork captions automatically fade out after 5 seconds for full-screen clean viewing; configurable in Settings (`Auto-hide after 5 sec`, `Show always`, `Disabled`).
+
 ## [1.3.1] - 2026-10-11
 
 ### Added
