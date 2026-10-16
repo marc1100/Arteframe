@@ -13,7 +13,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * Data model for a single painting.
+ * Data model for a single painting or artwork.
  */
 data class Painting(
     val title: String,
@@ -103,22 +103,37 @@ private fun httpGet(url: String): String {
 }
 
 // ---------------------------------------------------------------------------
-// Cleveland Museum of Art (CC0). Single API call fetches all metadata and images.
+// Cleveland Museum of Art (CC0).
 // ---------------------------------------------------------------------------
 object ClevelandSource : PaintingSource {
     override val name = "Cleveland Museum of Art"
 
+    private var lastQuery = ""
+    private var currentSkip = 0
+    private var totalResults = 0
+
     override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
-        val encodedQuery = if (filterQuery.isNotBlank()) URLEncoder.encode(filterQuery, "UTF-8") else ""
-        val skip = if (encodedQuery.isBlank()) (0..3900).random() else (0..20).random()
+        val searchApiQuery = filterQuery.replace("-", " ").trim()
+        val encodedQuery = if (searchApiQuery.isNotBlank()) URLEncoder.encode(searchApiQuery, "UTF-8") else ""
 
         val url = if (encodedQuery.isBlank()) {
+            val skip = (0..3900).random()
             "https://openaccess-api.clevelandart.org/api/artworks/" +
                     "?cc0&has_image=1&type=Painting&limit=20&skip=$skip" +
                     "&fields=title,creation_date,creators,images"
         } else {
+            if (searchApiQuery != lastQuery) {
+                lastQuery = searchApiQuery
+                currentSkip = 0
+                totalResults = 0
+            } else if (totalResults > 0) {
+                currentSkip += 20
+                if (currentSkip >= totalResults) {
+                    currentSkip = 0
+                }
+            }
             "https://openaccess-api.clevelandart.org/api/artworks/" +
-                    "?cc0&has_image=1&type=Painting&limit=20&skip=$skip&q=$encodedQuery" +
+                    "?cc0&has_image=1&limit=20&skip=$currentSkip&q=$encodedQuery" +
                     "&fields=title,creation_date,creators,images"
         }
 
@@ -128,7 +143,9 @@ object ClevelandSource : PaintingSource {
             return@withContext emptyList()
         }
 
-        val data = JSONObject(text).optJSONArray("data") ?: return@withContext emptyList()
+        val jsonObj = JSONObject(text)
+        totalResults = jsonObj.optJSONObject("info")?.optInt("total", 0) ?: 0
+        val data = jsonObj.optJSONArray("data") ?: return@withContext emptyList()
         val result = mutableListOf<Painting>()
         for (i in 0 until data.length()) {
             val o = data.getJSONObject(i)
@@ -152,13 +169,17 @@ object ClevelandSource : PaintingSource {
                 )
             )
         }
+
+        if (result.isEmpty() && currentSkip > 0) {
+            currentSkip = 0
+        }
+
         result
     }
 }
 
 // ---------------------------------------------------------------------------
-// The Metropolitan Museum of Art (CC0). Search returns object IDs,
-// then each object details are fetched in parallel.
+// The Metropolitan Museum of Art (CC0).
 // ---------------------------------------------------------------------------
 object MetSource : PaintingSource {
     override val name = "The Metropolitan Museum of Art"
@@ -166,40 +187,79 @@ object MetSource : PaintingSource {
     private const val SEARCH = "https://collectionapi.metmuseum.org/public/collection/v1.1/search"
     private const val OBJECT = "https://collectionapi.metmuseum.org/public/collection/v1/objects"
 
+    private var lastQuery = ""
+    private var cachedIds = listOf<Int>()
+    private var currentOffset = 0
+
     override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
-        val searchUrl = if (filterQuery.isBlank()) {
+        val searchApiQuery = filterQuery.replace("-", " ").trim()
+
+        if (searchApiQuery.isBlank()) {
             val offset = (0..2600).random()
-            "$SEARCH?hasImages=true&departmentId=11&medium=Paintings&offset=$offset&limit=20"
-        } else {
-            val encodedQuery = URLEncoder.encode(filterQuery, "UTF-8")
-            "$SEARCH?hasImages=true&medium=Paintings&q=$encodedQuery"
+            val searchUrl = "$SEARCH?hasImages=true&departmentId=11&medium=Paintings&offset=$offset&limit=20"
+            val jsonText = try { httpGet(searchUrl) } catch (e: Exception) { return@withContext emptyList() }
+            val idsArray = JSONObject(jsonText).optJSONArray("objectIDs") ?: return@withContext emptyList()
+            return@withContext fetchObjectsBatch(idsArray)
         }
 
-        val jsonText = try {
-            httpGet(searchUrl)
-        } catch (e: Exception) {
-            return@withContext emptyList()
+        if (searchApiQuery != lastQuery || cachedIds.isEmpty()) {
+            lastQuery = searchApiQuery
+            currentOffset = 0
+            val encodedQuery = URLEncoder.encode(searchApiQuery, "UTF-8")
+            val searchUrl = "$SEARCH?hasImages=true&q=$encodedQuery"
+            val jsonText = try { httpGet(searchUrl) } catch (e: Exception) { return@withContext emptyList() }
+            val idsArray = JSONObject(jsonText).optJSONArray("objectIDs") ?: return@withContext emptyList()
+            val list = mutableListOf<Int>()
+            for (i in 0 until idsArray.length()) {
+                list.add(idsArray.getInt(i))
+            }
+            cachedIds = list
         }
 
-        val idsArray = JSONObject(jsonText).optJSONArray("objectIDs") ?: return@withContext emptyList()
-        val total = idsArray.length()
-        if (total == 0) return@withContext emptyList()
+        if (cachedIds.isEmpty()) return@withContext emptyList()
 
-        val startIndex = if (total > 20) (0..(total - 20)).random() else 0
-        val endIndex = minOf(total, startIndex + 20)
+        if (currentOffset >= cachedIds.size) {
+            currentOffset = 0
+            cachedIds = cachedIds.shuffled()
+        }
 
+        val startIndex = currentOffset
+        val endIndex = minOf(cachedIds.size, startIndex + 20)
+        currentOffset = endIndex
+
+        val batchIds = cachedIds.subList(startIndex, endIndex)
         coroutineScope {
-            (startIndex until endIndex).map { i ->
+            batchIds.map { id ->
                 async {
-                    try {
-                        fetchObject(idsArray.getInt(i))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        null
-                    }
+                    try { fetchObject(id) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { null }
                 }
             }.awaitAll().filterNotNull()
+        }
+    }
+
+    private fun fetchObjectsBatch(idsArray: org.json.JSONArray): List<Painting> {
+        val total = idsArray.length()
+        if (total == 0) return emptyList()
+        val startIndex = if (total > 20) (0..(total - 20)).random() else 0
+        val endIndex = minOf(total, startIndex + 20)
+        val batchIds = (startIndex until endIndex).map { idsArray.getInt(it) }
+
+        return try {
+            kotlinx.coroutines.runBlocking {
+                coroutineScope {
+                    batchIds.map { id ->
+                        async {
+                            try { fetchObject(id) }
+                            catch (e: CancellationException) { throw e }
+                            catch (e: Exception) { null }
+                        }
+                    }.awaitAll().filterNotNull()
+                }
+            }
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
@@ -223,13 +283,28 @@ object MetSource : PaintingSource {
 object ChicagoSource : PaintingSource {
     override val name = "Art Institute of Chicago"
 
+    private var lastQuery = ""
+    private var currentPage = 1
+    private var totalPages = 1
+
     override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
-        val encodedQuery = if (filterQuery.isNotBlank()) URLEncoder.encode(filterQuery, "UTF-8") else ""
+        val searchApiQuery = filterQuery.replace("-", " ").trim()
+        val encodedQuery = if (searchApiQuery.isNotBlank()) URLEncoder.encode(searchApiQuery, "UTF-8") else ""
         val url = if (encodedQuery.isBlank()) {
             val page = (1..150).random()
             "https://api.artic.edu/api/v1/artworks?page=$page&limit=20&fields=id,title,artist_display,date_display,image_id,is_public_domain"
         } else {
-            "https://api.artic.edu/api/v1/artworks/search?q=$encodedQuery&limit=20&fields=id,title,artist_display,date_display,image_id,is_public_domain"
+            if (searchApiQuery != lastQuery) {
+                lastQuery = searchApiQuery
+                currentPage = 1
+                totalPages = 1
+            } else if (totalPages > 1) {
+                currentPage++
+                if (currentPage > minOf(totalPages, 30)) {
+                    currentPage = 1
+                }
+            }
+            "https://api.artic.edu/api/v1/artworks/search?q=$encodedQuery&page=$currentPage&limit=20&fields=id,title,artist_display,date_display,image_id,is_public_domain"
         }
 
         val text = try {
@@ -238,7 +313,9 @@ object ChicagoSource : PaintingSource {
             return@withContext emptyList()
         }
 
-        val data = JSONObject(text).optJSONArray("data") ?: return@withContext emptyList()
+        val jsonObj = JSONObject(text)
+        totalPages = jsonObj.optJSONObject("pagination")?.optInt("total_pages", 1) ?: 1
+        val data = jsonObj.optJSONArray("data") ?: return@withContext emptyList()
         val result = mutableListOf<Painting>()
 
         for (i in 0 until data.length()) {
@@ -260,6 +337,11 @@ object ChicagoSource : PaintingSource {
                 )
             )
         }
+
+        if (result.isEmpty() && currentPage > 1) {
+            currentPage = 1
+        }
+
         result
     }
 }

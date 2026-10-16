@@ -2,6 +2,15 @@
 
 All notable changes to **Arteframe** will be documented in this file.
 
+## [1.3.3] - 2026-10-16
+
+### Added
+- **Famous Artists Catalog (75 CC0 Masters)**: Added a TV-optimized, wide two-column master-detail selection dialog for browsing and filtering 75 world-renowned painters categorized by era and movement.
+- **Strict Public Domain (CC0) Verification**: Filtered the catalog to include master artists whose works are in the public domain (CC0 Open Access), avoiding copyright restrictions for 20th-century art.
+- **Accent & Diacritic Normalization**: Added `normalizeArtistName()` to seamlessly match artist names containing umlauts, accents, hyphens, and diacritics (e.g., Albrecht Dürer, Cézanne, Velázquez, Jean-Léon Gérôme).
+- **Sequential Search Pagination**: Implemented automatic page and skip advancement across Cleveland, Met, and Chicago museum sources to stream 100+ artworks per query without repetition or starvation.
+- **Unified Styles & Movements**: Fully synchronized style categories between the main settings menu and the artist catalog dialog.
+
 ## [1.3.2] - 2026-10-15
 
 ### Added

@@ -57,8 +57,15 @@ import coil.request.ErrorResult
 import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import java.text.Normalizer
 
 enum class SlideshowFocus { NONE, STAR, PAUSE }
+
+fun String.normalizeArtistName(): String {
+    val normalized = Normalizer.normalize(this, Normalizer.Form.NFD)
+    val noDiacritics = normalized.replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
+    return noDiacritics.replace("-", " ").replace(".", "").replace("\\s+".toRegex(), " ").trim()
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -212,7 +219,17 @@ fun Slideshow(settingsManager: SettingsManager) {
                 val loadedBatches = mutableListOf<List<Painting>>()
                 for (source in sources) {
                     try {
-                        val batch = source.loadBatch(settings.filterQuery).filter { seen.add(it.imageUrl) }
+                        val rawBatch = source.loadBatch(settings.filterQuery)
+                        // Strict diacritic & punctuation insensitive artist matching if filtering by artist
+                        val batch = rawBatch.filter { painting ->
+                            if (settings.filterCategory == "Artists") {
+                                painting.artist.normalizeArtistName()
+                                    .contains(settings.filterQuery.normalizeArtistName(), ignoreCase = true)
+                            } else {
+                                true
+                            }
+                        }.filter { seen.add(it.imageUrl) }
+
                         if (batch.isNotEmpty()) {
                             loadedBatches.add(batch)
                             loadedAny = true
@@ -227,33 +244,41 @@ fun Slideshow(settingsManager: SettingsManager) {
                 if (loadedAny) {
                     val interleaved = interleaveBatches(loadedBatches)
                     interleaved.forEach { queue.addLast(it) }
-                } else if (queue.isEmpty() && history.isEmpty()) {
+                } else if (queue.isEmpty()) {
                     if (seen.isNotEmpty()) {
                         seen.clear()
                         continue
                     }
-                    if (current == null) message = "Connection error, retrying...\n${lastError?.message ?: ""}"
-                    delay(10_000)
+                    if (current == null) {
+                        message = if (settings.filterCategory == "Artists") {
+                            "No public domain CC0 artworks found for \"${settings.filterQuery}\" in selected museums."
+                        } else {
+                            "Connection error, retrying...\n${lastError?.message ?: ""}"
+                        }
+                    }
+                    delay(5_000)
                     continue
                 }
             }
 
-            // 2. If at tip of history or history empty, advance to next artwork in queue
-            if (historyIndex == -1 || historyIndex == history.size - 1) {
-                if (queue.isNotEmpty()) {
-                    val next = queue.removeFirst()
-                    val result = context.imageLoader.execute(
-                        ImageRequest.Builder(context).data(next.imageUrl).build()
-                    )
-                    if (result is ErrorResult) continue   // Image failed to load, pick next
+            // 2. Advance artwork cleanly: fetch next from queue or move forward
+            if (historyIndex == -1 || (historyIndex == history.size - 1 && queue.isNotEmpty())) {
+                val next = queue.removeFirst()
+                val result = context.imageLoader.execute(
+                    ImageRequest.Builder(context).data(next.imageUrl).build()
+                )
+                if (result is ErrorResult) continue   // Image failed to load, pick next
 
-                    history.add(next)
-                    historyIndex = history.size - 1
-                    current = next
-                } else if (history.isEmpty()) {
-                    delay(2000L)
-                    continue
-                }
+                history.add(next)
+                historyIndex = history.size - 1
+                current = next
+            } else if (historyIndex < history.size - 1) {
+                historyIndex++
+                current = history[historyIndex]
+            } else if (queue.isEmpty() && history.isNotEmpty()) {
+                // Loop back to start of history ONLY if queue is completely empty
+                historyIndex = 0
+                current = history[0]
             }
 
             scale.snapTo(1f)
@@ -268,12 +293,6 @@ fun Slideshow(settingsManager: SettingsManager) {
                 if (!isPaused) {
                     elapsed += 200L
                 }
-            }
-
-            // Auto-advance history index after delay
-            if (historyIndex < history.size - 1) {
-                historyIndex++
-                current = history[historyIndex]
             }
         }
     }
