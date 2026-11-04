@@ -1,4 +1,4 @@
-# 🖼️ Arteframe (v1.3.3)
+# 🖼️ Arteframe (v1.3.4)
 
 **Arteframe** is an open-source Android TV and Android screensaver application that transforms your TV into a living digital art gallery. It displays high-resolution masterpieces of fine art from world-renowned open-access museum collections, complete with artwork details (artist, title, creation year, and museum).
 
@@ -12,6 +12,8 @@ All artworks are sourced directly from official museum open-access feeds under C
   - **Cleveland Museum of Art**
   - **The Metropolitan Museum of Art (The Met), New York**
   - **Art Institute of Chicago**
+  - **The Louvre, Paris** (via Wikimedia Commons MediaWiki API)
+  - **Musée d'Orsay, Paris** (via Wikimedia Commons MediaWiki API)
 - **Famous Artists Catalog (75 CC0 Masters)**: Wide two-column master-detail selector for browsing and filtering 75 public domain master painters categorized by movement and era.
 - **In-Slideshow TV Remote Controls**:
   - **Pause / Resume**: Press `DPAD_DOWN` to focus bottom-right pause badge, `OK / ENTER` or media play-pause button to pause/resume.
@@ -22,12 +24,9 @@ All artworks are sourced directly from official museum open-access feeds under C
 - **Auto-Hide UI Overlays & Captions**:
   - Controls (Pause badge & Star icon) automatically fade out after 3 seconds of remote inactivity.
   - Captions automatically fade out after 5 seconds for clean full-screen viewing; configurable in Settings (`Auto-hide after 5 sec`, `Show always`, `Disabled`).
-- **Art Themes & Filters**: Filter by famous artists, styles & movements (Impressionism, Baroque, Renaissance, Realism, Symbolism, Academic Art, Early Modern), genres & subjects (Portrait, Landscape, Still Life, Marine / Seascape), regions, and eras.
+- **Art Themes & Filters**: Filter by famous artists, styles & movements (Impressionism, Baroque, Renaissance, Realism, Symbolism, Academic Art, Early Modern, Abstract Art, Art Nouveau, Gothic & Northern Renaissance, Expressionism & Fauvism), genres & subjects (Portrait, Landscape, Still Life, Marine / Seascape), regions, and eras.
+- **Polished Ken Burns Zoom Effect**: Independent per-slide animation lifecycle. Zoomed paintings fade out smoothly without scale resets during crossfade transitions.
 - **Accent & Diacritic Normalization**: Seamlessly matches artist names containing accents, umlauts, hyphens, or punctuation (e.g. Albrecht Dürer, Cézanne, Velázquez, Jean-Léon Gérôme).
-- **Visual Effects**: 
-  - **Ken Burns Zoom Effect**: Smooth slow zoom-in animation on artworks.
-  - **Subtle Parallax Pan**: Gentle shifting movement across the canvas.
-  - Fully toggleable in the Settings menu.
 - **TV-Optimized Settings Menu**: D-pad remote navigation to customize active museums, intervals, filters, effects, and captions.
 - **Android TV Screensaver (DreamService)**: Integrates natively into system screensaver settings with custom settings shortcut.
 - **Android TV Leanback Launcher Support**: App icon appears natively on Android TV home screens.
@@ -39,7 +38,7 @@ All artworks are sourced directly from official museum open-access feeds under C
 - **Language**: Kotlin
 - **UI Toolkit**: Jetpack Compose & Material 3 (optimized for 10-foot TV UI)
 - **Concurrency**: Kotlin Coroutines & Flow
-- **Image Loading**: Coil (with asynchronous pre-caching)
+- **Image Loading**: Coil (with custom OkHttpClient User-Agent interceptors for Wikimedia CDN)
 - **Architecture**: Clean unidirectional state flow with local SharedPreferences persistence
 
 ---

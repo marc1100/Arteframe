@@ -31,11 +31,13 @@ interface PaintingSource {
     suspend fun loadBatch(filterQuery: String = ""): List<Painting>
 }
 
-/** All available museum sources (reliable, keyless, open CC0 / CC BY access). */
+/** All available museum sources. */
 val allSources: List<PaintingSource> = listOf(
     ClevelandSource,
     MetSource,
-    ChicagoSource
+    ChicagoSource,
+    LouvreSource,
+    OrsaySource
 )
 
 /** Get active sources based on user settings. */
@@ -47,6 +49,8 @@ fun getEnabledSources(settings: AppSettings, context: Context? = null): List<Pai
     if (settings.clevelandEnabled) list.add(ClevelandSource)
     if (settings.metEnabled) list.add(MetSource)
     if (settings.chicagoEnabled) list.add(ChicagoSource)
+    if (settings.louvreEnabled) list.add(LouvreSource)
+    if (settings.orsayEnabled) list.add(OrsaySource)
     return list
 }
 
@@ -84,12 +88,53 @@ private const val UNKNOWN_ARTIST = "Unknown Artist"
 
 private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key)
 
+fun cleanWikimediaTitle(raw: String): String {
+    if (raw.isBlank()) return "Untitled"
+
+    // 1. Extract explicit English label from QuickStatements if present
+    val englishQsMatch = Regex("""label QS:Len,"([^"]+)"""").find(raw)
+    if (englishQsMatch != null) {
+        val extracted = englishQsMatch.groupValues[1].trim()
+        if (extracted.isNotBlank()) return extracted
+    }
+
+    // 2. Extract text inside English lang tag if present
+    val langEnMatch = Regex("""lang=["']en["'][^>]*>(.*?)</""").find(raw)
+    if (langEnMatch != null) {
+        val extracted = langEnMatch.groupValues[1].replace(Regex("""<[^>]*>"""), "").trim()
+        if (extracted.isNotBlank()) return extracted
+    }
+
+    // 3. Clean QuickStatements tags, HTML markup, and extra whitespaces
+    val noQs = raw.replace(Regex("""(?:title|label) QS:[^"'\n]*["'][^"'\n]*["']"""), "")
+        .replace(Regex("""<[^>]*>"""), "")
+        .replace(Regex("""(?:title|label) QS:[^\n]*"""), "")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+
+    val firstLine = noQs.substringBefore("\n").substringBefore("label QS").trim()
+    return if (firstLine.isNotBlank()) firstLine else "Untitled"
+}
+
+fun cleanWikimediaArtist(raw: String): String {
+    if (raw.isBlank()) return UNKNOWN_ARTIST
+
+    val noHtml = raw.replace(Regex("""<[^>]*>"""), "").replace(Regex("""\s+"""), " ").trim()
+    val cleanName = if (noHtml.contains("/")) {
+        noHtml.substringAfterLast("/").trim()
+    } else {
+        noHtml
+    }
+
+    return if (cleanName.isNotBlank()) cleanName else UNKNOWN_ARTIST
+}
+
 private fun httpGet(url: String): String {
     val conn = URL(url).openConnection() as HttpURLConnection
     try {
         conn.connectTimeout = 15000
         conn.readTimeout = 30000
-        conn.setRequestProperty("User-Agent", "Arteframe/1.0 (personal TV screensaver)")
+        conn.setRequestProperty("User-Agent", "Arteframe/1.3.3 (https://github.com/marc1100/Arteframe; personal TV screensaver)")
         conn.setRequestProperty("Accept", "application/json")
         val code = conn.responseCode
         if (code != 200) {
@@ -99,6 +144,164 @@ private fun httpGet(url: String): String {
         return conn.inputStream.bufferedReader().readText()
     } finally {
         conn.disconnect()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The Louvre, Paris (Wikimedia Commons MediaWiki Action API).
+// ---------------------------------------------------------------------------
+object LouvreSource : PaintingSource {
+    override val name = "The Louvre, Paris"
+
+    private var gcmContinue: String? = null
+
+    override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
+        val qClean = filterQuery.replace("-", " ").lowercase().trim()
+
+        val baseUrl = if (qClean.isBlank()) {
+            "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Paintings_in_the_Louvre&gcmtype=file&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+        } else {
+            val encodedQ = URLEncoder.encode("Paintings in the Louvre $qClean", "UTF-8")
+            "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$encodedQ&gsrnamespace=6&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+        }
+
+        val url = if (gcmContinue != null && qClean.isBlank()) {
+            "$baseUrl&gcmcontinue=$gcmContinue"
+        } else {
+            baseUrl
+        }
+
+        val jsonText = try {
+            httpGet(url)
+        } catch (e: Exception) {
+            return@withContext emptyList()
+        }
+
+        val root = JSONObject(jsonText)
+        val continueObj = root.optJSONObject("continue")
+        gcmContinue = continueObj?.optString("gcmcontinue") ?: continueObj?.optString("sroffset")
+
+        val queryObj = root.optJSONObject("query") ?: return@withContext emptyList()
+        val pagesObj = queryObj.optJSONObject("pages") ?: return@withContext emptyList()
+        val result = mutableListOf<Painting>()
+
+        val keys = pagesObj.keys()
+        while (keys.hasNext()) {
+            val pageId = keys.next()
+            val page = pagesObj.optJSONObject(pageId) ?: continue
+            val imageInfoArr = page.optJSONArray("imageinfo") ?: continue
+            if (imageInfoArr.length() == 0) continue
+            val info = imageInfoArr.getJSONObject(0)
+            val rawUrl = info.str("url")
+            if (rawUrl.isBlank()) continue
+
+            val imageUrl = rawUrl.substringBefore("?")
+
+            val extMeta = info.optJSONObject("extmetadata")
+            val titleRaw = extMeta?.optJSONObject("ObjectName")?.str("value") ?: page.str("title")
+            val titleClean = cleanWikimediaTitle(titleRaw)
+
+            val artistRaw = extMeta?.optJSONObject("Artist")?.str("value") ?: UNKNOWN_ARTIST
+            val artistClean = cleanWikimediaArtist(artistRaw)
+
+            val dateRaw = extMeta?.optJSONObject("DateTimeOriginal")?.str("value") ?: ""
+            val dateClean = dateRaw.replace(Regex("<[^>]*>"), "").take(4)
+
+            result.add(
+                Painting(
+                    title = titleClean.take(90),
+                    artist = artistClean.take(70),
+                    date = dateClean,
+                    museum = name,
+                    imageUrl = imageUrl
+                )
+            )
+        }
+
+        if (result.isEmpty()) {
+            gcmContinue = null
+        }
+
+        result
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Musée d'Orsay, Paris (Wikimedia Commons MediaWiki Action API).
+// ---------------------------------------------------------------------------
+object OrsaySource : PaintingSource {
+    override val name = "Musée d'Orsay, Paris"
+
+    private var gcmContinue: String? = null
+
+    override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
+        val qClean = filterQuery.replace("-", " ").lowercase().trim()
+
+        val baseUrl = if (qClean.isBlank()) {
+            "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Paintings_in_the_Mus%C3%A9e_d%27Orsay&gcmtype=file&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+        } else {
+            val encodedQ = URLEncoder.encode("Paintings in the Musée d'Orsay $qClean", "UTF-8")
+            "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$encodedQ&gsrnamespace=6&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+        }
+
+        val url = if (gcmContinue != null && qClean.isBlank()) {
+            "$baseUrl&gcmcontinue=$gcmContinue"
+        } else {
+            baseUrl
+        }
+
+        val jsonText = try {
+            httpGet(url)
+        } catch (e: Exception) {
+            return@withContext emptyList()
+        }
+
+        val root = JSONObject(jsonText)
+        val continueObj = root.optJSONObject("continue")
+        gcmContinue = continueObj?.optString("gcmcontinue") ?: continueObj?.optString("sroffset")
+
+        val queryObj = root.optJSONObject("query") ?: return@withContext emptyList()
+        val pagesObj = queryObj.optJSONObject("pages") ?: return@withContext emptyList()
+        val result = mutableListOf<Painting>()
+
+        val keys = pagesObj.keys()
+        while (keys.hasNext()) {
+            val pageId = keys.next()
+            val page = pagesObj.optJSONObject(pageId) ?: continue
+            val imageInfoArr = page.optJSONArray("imageinfo") ?: continue
+            if (imageInfoArr.length() == 0) continue
+            val info = imageInfoArr.getJSONObject(0)
+            val rawUrl = info.str("url")
+            if (rawUrl.isBlank()) continue
+
+            val imageUrl = rawUrl.substringBefore("?")
+
+            val extMeta = info.optJSONObject("extmetadata")
+            val titleRaw = extMeta?.optJSONObject("ObjectName")?.str("value") ?: page.str("title")
+            val titleClean = cleanWikimediaTitle(titleRaw)
+
+            val artistRaw = extMeta?.optJSONObject("Artist")?.str("value") ?: UNKNOWN_ARTIST
+            val artistClean = cleanWikimediaArtist(artistRaw)
+
+            val dateRaw = extMeta?.optJSONObject("DateTimeOriginal")?.str("value") ?: ""
+            val dateClean = dateRaw.replace(Regex("<[^>]*>"), "").take(4)
+
+            result.add(
+                Painting(
+                    title = titleClean.take(90),
+                    artist = artistClean.take(70),
+                    date = dateClean,
+                    museum = name,
+                    imageUrl = imageUrl
+                )
+            )
+        }
+
+        if (result.isEmpty()) {
+            gcmContinue = null
+        }
+
+        result
     }
 }
 

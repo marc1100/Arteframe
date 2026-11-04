@@ -2,6 +2,15 @@
 
 All notable changes to **Arteframe** will be documented in this file.
 
+## [1.3.4] - 2026-11-02
+
+### Added
+- **Wikimedia Commons Museum Integration**: Integrated MediaWiki Action API for streaming high-resolution masterpieces directly from world-famous museum collections, adding **The Louvre, Paris** and **Musée d'Orsay, Paris** to the active museum sources.
+- **Ken Burns Animation Polish**: Refactored zoom & parallax animations to per-slide independent animators. Outgoing paintings now maintain their zoomed state smoothly during crossfade transitions without snapping back to 100%.
+- **Live On-Screen Debug Log Box**: Added real-time status logging on the loading splash screen and Logcat (`Log.d("Arteframe")`) for instant feedback during network calls, filtering, and pre-caching.
+- **Expanded Style Catalog**: Added *Art Nouveau (Modern)*, *Gothic & Northern Renaissance*, *Expressionism & Fauvism*, and *Abstract Art* to both filter menus and the two-column master artist catalog.
+- **Global Network Interceptor Fix**: Configured a global OkHttpClient interceptor in Coil `ImageLoader` with custom `User-Agent` headers to ensure 100% reliable image downloads from Wikimedia CDN (`upload.wikimedia.org`).
+
 ## [1.3.3] - 2026-10-16
 
 ### Added

@@ -55,6 +55,8 @@ fun SettingsScreen(
     var clevelandEnabled by remember { mutableStateOf(settingsManager.clevelandEnabled) }
     var metEnabled by remember { mutableStateOf(settingsManager.metEnabled) }
     var chicagoEnabled by remember { mutableStateOf(settingsManager.chicagoEnabled) }
+    var louvreEnabled by remember { mutableStateOf(settingsManager.louvreEnabled) }
+    var orsayEnabled by remember { mutableStateOf(settingsManager.orsayEnabled) }
     var favoritesOnlyEnabled by remember { mutableStateOf(settingsManager.favoritesOnlyEnabled) }
     var intervalSeconds by remember { mutableIntStateOf(settingsManager.intervalSeconds) }
     var captionMode by remember { mutableStateOf(settingsManager.captionMode) }
@@ -179,6 +181,26 @@ fun SettingsScreen(
             FilterOption("Robert Delaunay", "Robert Delaunay", "Artists"),
             FilterOption("Arthur Dove", "Arthur Dove", "Artists")
         ),
+        "Art Nouveau (Modern)" to listOf(
+            FilterOption("Alphonse Mucha", "Alphonse Mucha", "Artists"),
+            FilterOption("Gustav Klimt", "Gustav Klimt", "Artists"),
+            FilterOption("Egon Schiele", "Egon Schiele", "Artists"),
+            FilterOption("Aubrey Beardsley", "Aubrey Beardsley", "Artists"),
+            FilterOption("Théophile Steinlen", "Théophile Steinlen", "Artists")
+        ),
+        "Gothic & Northern Renaissance" to listOf(
+            FilterOption("Jan van Eyck", "Jan van Eyck", "Artists"),
+            FilterOption("Giotto", "Giotto", "Artists"),
+            FilterOption("Fra Angelico", "Fra Angelico", "Artists"),
+            FilterOption("Rogier van der Weyden", "Rogier van der Weyden", "Artists"),
+            FilterOption("Hieronymus Bosch", "Hieronymus Bosch", "Artists")
+        ),
+        "Expressionism & Fauvism" to listOf(
+            FilterOption("Edvard Munch", "Edvard Munch", "Artists"),
+            FilterOption("Franz Marc", "Franz Marc", "Artists"),
+            FilterOption("August Macke", "August Macke", "Artists"),
+            FilterOption("Paula Modersohn-Becker", "Paula Modersohn-Becker", "Artists")
+        ),
         "Japanese & Asian Fine Art" to listOf(
             FilterOption("Katsushika Hokusai", "Katsushika Hokusai", "Artists"),
             FilterOption("Utagawa Hiroshige", "Utagawa Hiroshige", "Artists"),
@@ -197,7 +219,10 @@ fun SettingsScreen(
         "Symbolism & Aestheticism",
         "Academic Art & Neoclassicism",
         "Early Modern & Symbolism",
-        "Abstract Art"
+        "Abstract Art",
+        "Art Nouveau (Modern)",
+        "Gothic & Northern Renaissance",
+        "Expressionism & Fauvism"
     )
 
     val filterGroups = listOf(
@@ -287,7 +312,7 @@ fun SettingsScreen(
             subtitle = "Free CC0 collection from the Cleveland Museum of Art",
             checked = clevelandEnabled,
             onCheckedChange = { checked ->
-                if (!checked && !metEnabled && !chicagoEnabled) return@SettingSwitchRow
+                if (!checked && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled) return@SettingSwitchRow
                 clevelandEnabled = checked
                 settingsManager.clevelandEnabled = checked
             }
@@ -300,7 +325,7 @@ fun SettingsScreen(
             subtitle = "Free CC0 collection from The Met, New York",
             checked = metEnabled,
             onCheckedChange = { checked ->
-                if (!checked && !clevelandEnabled && !chicagoEnabled) return@SettingSwitchRow
+                if (!checked && !clevelandEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled) return@SettingSwitchRow
                 metEnabled = checked
                 settingsManager.metEnabled = checked
             }
@@ -313,9 +338,35 @@ fun SettingsScreen(
             subtitle = "Free CC0 collection from the Art Institute of Chicago",
             checked = chicagoEnabled,
             onCheckedChange = { checked ->
-                if (!checked && !clevelandEnabled && !metEnabled) return@SettingSwitchRow
+                if (!checked && !clevelandEnabled && !metEnabled && !louvreEnabled && !orsayEnabled) return@SettingSwitchRow
                 chicagoEnabled = checked
                 settingsManager.chicagoEnabled = checked
+            }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingSwitchRow(
+            title = "The Louvre, Paris",
+            subtitle = "World-renowned masterpieces from The Louvre, Paris (Wikimedia Commons)",
+            checked = louvreEnabled,
+            onCheckedChange = { checked ->
+                if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !orsayEnabled) return@SettingSwitchRow
+                louvreEnabled = checked
+                settingsManager.louvreEnabled = checked
+            }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingSwitchRow(
+            title = "Musée d'Orsay, Paris",
+            subtitle = "World's finest Impressionist masterpieces from Musée d'Orsay, Paris (Wikimedia Commons)",
+            checked = orsayEnabled,
+            onCheckedChange = { checked ->
+                if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled) return@SettingSwitchRow
+                orsayEnabled = checked
+                settingsManager.orsayEnabled = checked
             }
         )
 
@@ -780,7 +831,7 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(32.dp))
 
         Text(
-            text = "Arteframe v1.3.3 (build 033) • © mark1100",
+            text = "Arteframe v1.3.4 (build 043) • © mark1100",
             color = Color(0xFF666666),
             fontSize = 14.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally)

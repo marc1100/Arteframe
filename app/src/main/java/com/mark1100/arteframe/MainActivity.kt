@@ -1,6 +1,7 @@
 package com.mark1100.arteframe
 
 import android.os.Bundle
+import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -51,12 +52,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.Coil
+import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ErrorResult
 import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import okhttp3.OkHttpClient
 import java.text.Normalizer
 
 enum class SlideshowFocus { NONE, STAR, PAUSE }
@@ -71,6 +75,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        // Setup global Coil ImageLoader with custom User-Agent interceptor
+        val okHttpClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header("User-Agent", "Arteframe/1.3.3 (https://github.com/marc1100/Arteframe; personal TV screensaver)")
+                    .build()
+                chain.proceed(request)
+            }
+            .build()
+
+        val imageLoader = ImageLoader.Builder(this)
+            .okHttpClient(okHttpClient)
+            .build()
+
+        Coil.setImageLoader(imageLoader)
+
         val settingsManager = SettingsManager(this)
 
         setContent {
@@ -118,7 +139,7 @@ fun Slideshow(settingsManager: SettingsManager) {
     val settings = remember { settingsManager.getSettings() }
     val context = LocalContext.current
     var current by remember { mutableStateOf<Painting?>(null) }
-    var message by remember { mutableStateOf("Loading...") }
+    var message by remember { mutableStateOf("[Log] Initializing sources...") }
 
     var isPaused by remember { mutableStateOf(false) }
     var isFav by remember(current) { mutableStateOf(current?.let { settingsManager.isFavorite(it) } ?: false) }
@@ -172,38 +193,6 @@ fun Slideshow(settingsManager: SettingsManager) {
         }
     }
 
-    // Ken Burns effect & Subtle Parallax Pan
-    val scale = remember { Animatable(1f) }
-    val offsetX = remember { Animatable(0f) }
-    val offsetY = remember { Animatable(0f) }
-
-    LaunchedEffect(current, settings.kenBurnsEnabled, settings.parallaxEnabled, isPaused) {
-        if (current != null && !isPaused) {
-            if (settings.kenBurnsEnabled) {
-                scale.animateTo(
-                    targetValue = 1.12f,
-                    animationSpec = tween(
-                        durationMillis = (settings.intervalSeconds * 1000).coerceAtLeast(5000),
-                        easing = LinearEasing
-                    )
-                )
-            }
-            if (settings.parallaxEnabled) {
-                offsetX.animateTo(
-                    targetValue = 25f,
-                    animationSpec = tween(
-                        durationMillis = (settings.intervalSeconds * 1000).coerceAtLeast(5000),
-                        easing = LinearEasing
-                    )
-                )
-            }
-        } else if (current != null) {
-            scale.snapTo(scale.value)
-            offsetX.snapTo(offsetX.value)
-            offsetY.snapTo(offsetY.value)
-        }
-    }
-
     LaunchedEffect(settings, manualAdvanceTrigger) {
         val sources = getEnabledSources(settings, context).ifEmpty { allSources }
         val seen = HashSet<String>()          // Already displayed image URLs
@@ -219,7 +208,12 @@ fun Slideshow(settingsManager: SettingsManager) {
                 val loadedBatches = mutableListOf<List<Painting>>()
                 for (source in sources) {
                     try {
+                        message = "[Log] Querying ${source.name}..."
+                        Log.d("Arteframe", "Calling ${source.name}.loadBatch('${settings.filterQuery}')")
+
                         val rawBatch = source.loadBatch(settings.filterQuery)
+                        Log.d("Arteframe", "${source.name} returned ${rawBatch.size} raw items.")
+
                         // Strict diacritic & punctuation insensitive artist matching if filtering by artist
                         val batch = rawBatch.filter { painting ->
                             if (settings.filterCategory == "Artists") {
@@ -228,32 +222,42 @@ fun Slideshow(settingsManager: SettingsManager) {
                             } else {
                                 true
                             }
-                        }.filter { seen.add(it.imageUrl) }
+                        }
+                        Log.d("Arteframe", "${source.name} after artist filter: ${batch.size} items.")
 
-                        if (batch.isNotEmpty()) {
-                            loadedBatches.add(batch)
+                        val unseenBatch = batch.filter { seen.add(it.imageUrl) }
+                        Log.d("Arteframe", "${source.name} after deduplication: ${unseenBatch.size} items.")
+
+                        if (unseenBatch.isNotEmpty()) {
+                            loadedBatches.add(unseenBatch)
                             loadedAny = true
+                        } else if (batch.isEmpty()) {
+                            message = "[Log] ${source.name}: 0 artworks found for query."
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         lastError = e
+                        message = "[Log] ${source.name} error: ${e.message}"
+                        Log.e("Arteframe", "Error in ${source.name}", e)
                     }
                 }
 
                 if (loadedAny) {
                     val interleaved = interleaveBatches(loadedBatches)
                     interleaved.forEach { queue.addLast(it) }
+                    Log.d("Arteframe", "Queue refilled: ${queue.size} total items ready.")
                 } else if (queue.isEmpty()) {
                     if (seen.isNotEmpty()) {
                         seen.clear()
+                        message = "[Log] Clearing seen cache, retrying..."
                         continue
                     }
                     if (current == null) {
                         message = if (settings.filterCategory == "Artists") {
-                            "No public domain CC0 artworks found for \"${settings.filterQuery}\" in selected museums."
+                            "[Log] No CC0 artworks found for \"${settings.filterQuery}\".\nError: ${lastError?.message ?: "0 matches"}"
                         } else {
-                            "Connection error, retrying...\n${lastError?.message ?: ""}"
+                            "[Log] Connection error. Retrying...\n${lastError?.message ?: ""}"
                         }
                     }
                     delay(5_000)
@@ -264,10 +268,19 @@ fun Slideshow(settingsManager: SettingsManager) {
             // 2. Advance artwork cleanly: fetch next from queue or move forward
             if (historyIndex == -1 || (historyIndex == history.size - 1 && queue.isNotEmpty())) {
                 val next = queue.removeFirst()
+                message = "[Log] Pre-caching: ${next.title} (${next.museum})..."
+                Log.d("Arteframe", "Pre-caching: ${next.title} | ${next.imageUrl}")
+
                 val result = context.imageLoader.execute(
                     ImageRequest.Builder(context).data(next.imageUrl).build()
                 )
-                if (result is ErrorResult) continue   // Image failed to load, pick next
+                if (result is ErrorResult) {
+                    val err = result.throwable
+                    Log.e("Arteframe", "Failed to load ${next.imageUrl}", err)
+                    message = "[Log] Pre-cache failed (${next.museum}): ${err.message}"
+                    delay(1000L)
+                    continue
+                }
 
                 history.add(next)
                 historyIndex = history.size - 1
@@ -280,10 +293,6 @@ fun Slideshow(settingsManager: SettingsManager) {
                 historyIndex = 0
                 current = history[0]
             }
-
-            scale.snapTo(1f)
-            offsetX.snapTo(0f)
-            offsetY.snapTo(0f)
 
             // 3. Display and delay for configured interval (respecting pause state)
             var elapsed = 0L
@@ -388,6 +397,33 @@ fun Slideshow(settingsManager: SettingsManager) {
             if (p == null) {
                 LoadingSplash(statusMessage = message)
             } else {
+                // Per-painting independent Ken Burns & Parallax animatables
+                val itemScale = remember(p) { Animatable(1.0f) }
+                val itemOffsetX = remember(p) { Animatable(0f) }
+
+                LaunchedEffect(p, settings.kenBurnsEnabled, settings.parallaxEnabled, isPaused) {
+                    if (!isPaused) {
+                        if (settings.kenBurnsEnabled) {
+                            itemScale.animateTo(
+                                targetValue = 1.15f,
+                                animationSpec = tween(
+                                    durationMillis = (settings.intervalSeconds * 1000) + 2000,
+                                    easing = LinearEasing
+                                )
+                            )
+                        }
+                        if (settings.parallaxEnabled) {
+                            itemOffsetX.animateTo(
+                                targetValue = 25f,
+                                animationSpec = tween(
+                                    durationMillis = (settings.intervalSeconds * 1000) + 2000,
+                                    easing = LinearEasing
+                                )
+                            )
+                        }
+                    }
+                }
+
                 Box(Modifier.fillMaxSize()) {
                     AsyncImage(
                         model = p.imageUrl,
@@ -396,10 +432,10 @@ fun Slideshow(settingsManager: SettingsManager) {
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer(
-                                scaleX = scale.value,
-                                scaleY = scale.value,
-                                translationX = offsetX.value,
-                                translationY = offsetY.value
+                                scaleX = itemScale.value,
+                                scaleY = itemScale.value,
+                                translationX = itemOffsetX.value,
+                                translationY = 0f
                             )
                     )
 

@@ -12,6 +12,8 @@ data class AppSettings(
     val clevelandEnabled: Boolean = true,
     val metEnabled: Boolean = true,
     val chicagoEnabled: Boolean = true,
+    val louvreEnabled: Boolean = true,
+    val orsayEnabled: Boolean = true,
     val favoritesOnlyEnabled: Boolean = false,
     val intervalSeconds: Int = 15,
     val captionMode: String = "AUTO_HIDE", // "AUTO_HIDE", "ALWAYS", "OFF"
@@ -39,6 +41,14 @@ class SettingsManager(context: Context) {
     var chicagoEnabled: Boolean
         get() = prefs.getBoolean(KEY_CHICAGO, true)
         set(value) = prefs.edit().putBoolean(KEY_CHICAGO, value).apply()
+
+    var louvreEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOUVRE, true)
+        set(value) = prefs.edit().putBoolean(KEY_LOUVRE, value).apply()
+
+    var orsayEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ORSAY, true)
+        set(value) = prefs.edit().putBoolean(KEY_ORSAY, value).apply()
 
     var favoritesOnlyEnabled: Boolean
         get() = prefs.getBoolean(KEY_FAVORITES_ONLY, false)
@@ -135,6 +145,8 @@ class SettingsManager(context: Context) {
             clevelandEnabled = clevelandEnabled,
             metEnabled = metEnabled,
             chicagoEnabled = chicagoEnabled,
+            louvreEnabled = louvreEnabled,
+            orsayEnabled = orsayEnabled,
             favoritesOnlyEnabled = favoritesOnlyEnabled,
             intervalSeconds = intervalSeconds,
             captionMode = captionMode,
@@ -150,6 +162,8 @@ class SettingsManager(context: Context) {
         private const val KEY_CLEVELAND = "cleveland_enabled"
         private const val KEY_MET = "met_enabled"
         private const val KEY_CHICAGO = "chicago_enabled"
+        private const val KEY_LOUVRE = "louvre_enabled"
+        private const val KEY_ORSAY = "orsay_enabled"
         private const val KEY_FAVORITES_ONLY = "favorites_only_enabled"
         private const val KEY_FAVORITES = "favorites_json"
         private const val KEY_INTERVAL = "interval_seconds"

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -81,33 +83,36 @@ fun LoadingSplash(
 
             Box(
                 modifier = Modifier
-                    .height(60.dp)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.TopCenter
             ) {
-                if (statusMessage != null && statusMessage.startsWith("Connection error")) {
+                AnimatedContent(
+                    targetState = ART_LOADING_QUOTES[quoteIndex],
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "quoteAnimation"
+                ) { quote ->
                     Text(
-                        text = statusMessage,
-                        color = Color(0xFFE57373),
-                        fontSize = 20.sp,
+                        text = quote,
+                        color = Color(0xFFE0E0E0),
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
                     )
-                } else {
-                    AnimatedContent(
-                        targetState = ART_LOADING_QUOTES[quoteIndex],
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "quoteAnimation"
-                    ) { quote ->
-                        Text(
-                            text = quote,
-                            color = Color(0xFFE0E0E0),
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center
-                        )
-                    }
                 }
+            }
+
+            if (!statusMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = statusMessage,
+                    color = if (statusMessage.contains("error", ignoreCase = true) || statusMessage.contains("failed", ignoreCase = true)) Color(0xFFE57373) else Color(0xFFAAAAAA),
+                    fontSize = 15.sp,
+                    fontFamily = FontFamily.Monospace,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .background(Color(0xDD000000), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                )
             }
         }
     }
@@ -116,5 +121,5 @@ fun LoadingSplash(
 @Preview
 @Composable
 fun LoadingSplashPreview() {
-    LoadingSplash()
+    LoadingSplash(statusMessage = "[Log] Querying The Louvre, Paris...")
 }
