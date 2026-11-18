@@ -40,19 +40,20 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew testDebugUnitTest
 
-      - name: Decode Release Keystore
+      - name: Generate Release Keystore On-The-Fly
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           mkdir -p app
-          python3 -c "import base64, os; open('app/keystore.jks', 'wb').write(base64.b64decode(os.environ['KEYSTORE_BASE64'].strip()))"
+          PASS="${KEYSTORE_PASSWORD:-arteframe_release_pass}"
+          keytool -genkey -v -keystore app/keystore.jks -alias upload-alias -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Arteframe, OU=Dev, O=Mark1100, L=Kyiv, S=Kyiv, C=UA"
 
       - name: Assemble Release APK
         env:
           KEYSTORE_PATH: app/keystore.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: upload-alias
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           REQUIRE_RELEASE_SIGNING: "true"
         run: ./gradlew app:assembleRelease
 

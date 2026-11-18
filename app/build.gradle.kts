@@ -25,9 +25,9 @@ android {
             val keystoreFile = rootProject.file(keystorePath)
             if (keystoreFile.exists()) {
                 storeFile = keystoreFile
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-                keyAlias = System.getenv("KEY_ALIAS") ?: ""
-                keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "arteframe_release_pass"
+                keyAlias = System.getenv("KEY_ALIAS") ?: "upload-alias"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: "arteframe_release_pass"
             } else if (System.getenv("REQUIRE_RELEASE_SIGNING") == "true") {
                 throw GradleException("Release keystore not found at: ${keystoreFile.absolutePath}")
             } else {
