@@ -2,6 +2,7 @@ package com.mark1100.arteframe
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -87,23 +88,41 @@ class SettingsManager(context: Context) {
     fun getFavorites(): List<Painting> {
         val jsonStr = prefs.getString(KEY_FAVORITES, "[]") ?: "[]"
         val result = mutableListOf<Painting>()
+        var hasCorruptedItems = false
+
         try {
             val array = JSONArray(jsonStr)
             for (i in 0 until array.length()) {
-                val o = array.getJSONObject(i)
-                result.add(
-                    Painting(
-                        title = o.optString("title", "Untitled"),
-                        artist = o.optString("artist", "Unknown Artist"),
-                        date = o.optString("date", ""),
-                        museum = o.optString("museum", ""),
-                        imageUrl = o.optString("imageUrl", "")
-                    )
-                )
+                try {
+                    val o = array.getJSONObject(i)
+                    val imgUrl = o.optString("imageUrl", "")
+                    if (imgUrl.isNotBlank()) {
+                        result.add(
+                            Painting(
+                                title = o.optString("title", "Untitled"),
+                                artist = o.optString("artist", "Unknown Artist"),
+                                date = o.optString("date", ""),
+                                museum = o.optString("museum", ""),
+                                imageUrl = imgUrl
+                            )
+                        )
+                    } else {
+                        hasCorruptedItems = true
+                    }
+                } catch (e: Exception) {
+                    hasCorruptedItems = true
+                    Log.e("Arteframe", "Corrupted item entry in favorites JSON at index $i", e)
+                }
             }
         } catch (e: Exception) {
-            // Ignore parse errors
+            hasCorruptedItems = true
+            Log.e("Arteframe", "Failed to parse favorites JSON array", e)
         }
+
+        if (hasCorruptedItems) {
+            saveFavorites(result)
+        }
+
         return result
     }
 
@@ -126,6 +145,11 @@ class SettingsManager(context: Context) {
             isNowFav = true
         }
 
+        saveFavorites(favorites)
+        return isNowFav
+    }
+
+    private fun saveFavorites(favorites: List<Painting>) {
         val array = JSONArray()
         for (p in favorites) {
             val o = JSONObject()
@@ -137,7 +161,6 @@ class SettingsManager(context: Context) {
             array.put(o)
         }
         prefs.edit().putString(KEY_FAVORITES, array.toString()).apply()
-        return isNowFav
     }
 
     fun getSettings(): AppSettings {

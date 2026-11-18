@@ -8,6 +8,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -24,11 +25,46 @@ data class Painting(
 )
 
 /**
+ * Sealed result type representing the outcome of a source query.
+ */
+sealed class SourceResult {
+    data class Success(val items: List<Painting>) : SourceResult()
+    data class Error(val message: String, val cause: Throwable? = null) : SourceResult()
+}
+
+/**
  * Interface for museum data sources.
  */
 interface PaintingSource {
     val name: String
-    suspend fun loadBatch(filterQuery: String = ""): List<Painting>
+    suspend fun loadBatch(filterQuery: String = ""): SourceResult
+}
+
+/**
+ * Explicit pagination state model for museum sources.
+ */
+class SourcePaginationState {
+    var lastQuery: String = ""
+    var currentOffset: Int = 0
+    var currentSkip: Int = 0
+    var currentPage: Int = 1
+    var totalPages: Int = 1
+    var totalResults: Int = 0
+    var gcmContinue: String? = null
+    var cachedIds: List<Int> = emptyList()
+
+    fun shouldReset(newQuery: String): Boolean = newQuery != lastQuery
+
+    fun reset(newQuery: String) {
+        lastQuery = newQuery
+        currentOffset = 0
+        currentSkip = 0
+        currentPage = 1
+        totalPages = 1
+        totalResults = 0
+        gcmContinue = null
+        cachedIds = emptyList()
+    }
 }
 
 /** All available museum sources. */
@@ -58,14 +94,22 @@ fun getEnabledSources(settings: AppSettings, context: Context? = null): List<Pai
 class FavoritesSource(private val context: Context) : PaintingSource {
     override val name = "Favorites"
 
-    override suspend fun loadBatch(filterQuery: String): List<Painting> {
-        val manager = SettingsManager(context)
-        val list = manager.getFavorites()
-        if (filterQuery.isBlank()) return list
-        val qClean = filterQuery.trim()
-        return list.filter {
-            it.title.contains(qClean, ignoreCase = true) ||
-                    it.artist.contains(qClean, ignoreCase = true)
+    override suspend fun loadBatch(filterQuery: String): SourceResult {
+        return try {
+            val manager = SettingsManager(context)
+            val list = manager.getFavorites()
+            val filtered = if (filterQuery.isBlank()) {
+                list
+            } else {
+                val qClean = filterQuery.trim()
+                list.filter {
+                    it.title.contains(qClean, ignoreCase = true) ||
+                            it.artist.contains(qClean, ignoreCase = true)
+                }
+            }
+            SourceResult.Success(filtered)
+        } catch (e: Exception) {
+            SourceResult.Error("Failed to load favorites", e)
         }
     }
 }
@@ -91,29 +135,32 @@ private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optSt
 fun cleanWikimediaTitle(raw: String): String {
     if (raw.isBlank()) return "Untitled"
 
-    // 1. Extract explicit English label from QuickStatements if present
-    val englishQsMatch = Regex("""label QS:Len,"([^"]+)"""").find(raw)
+    // 1. Try extracting explicit English QuickStatements label: label QS:Len,"Clean Title"
+    val englishQsMatch = Regex("""label QS:Len,["']([^"'\n]+)["']""").find(raw)
     if (englishQsMatch != null) {
         val extracted = englishQsMatch.groupValues[1].trim()
         if (extracted.isNotBlank()) return extracted
     }
 
-    // 2. Extract text inside English lang tag if present
+    // 2. Try extracting text inside English lang tag: lang="en">Text</div>
     val langEnMatch = Regex("""lang=["']en["'][^>]*>(.*?)</""").find(raw)
     if (langEnMatch != null) {
         val extracted = langEnMatch.groupValues[1].replace(Regex("""<[^>]*>"""), "").trim()
         if (extracted.isNotBlank()) return extracted
     }
 
-    // 3. Clean QuickStatements tags, HTML markup, and extra whitespaces
-    val noQs = raw.replace(Regex("""(?:title|label) QS:[^"'\n]*["'][^"'\n]*["']"""), "")
+    // 3. Remove ALL QuickStatements blocks (label QS:..., title QS:...) and HTML markup
+    val noQs = raw
+        .replace(Regex("""(?:title|label)\s+QS:[^"'\n]*["'][^"'\n]*["']"""), "")
+        .replace(Regex("""(?:title|label)\s+QS:[^\n<]*"""), "")
         .replace(Regex("""<[^>]*>"""), "")
-        .replace(Regex("""(?:title|label) QS:[^\n]*"""), "")
         .replace(Regex("""\s+"""), " ")
         .trim()
 
-    val firstLine = noQs.substringBefore("\n").substringBefore("label QS").trim()
-    return if (firstLine.isNotBlank()) firstLine else "Untitled"
+    val firstPart = noQs.substringBefore("label QS").substringBefore("title QS").substringBefore("French:").trim()
+    val cleanResult = if (firstPart.isNotBlank()) firstPart else noQs
+
+    return if (cleanResult.isNotBlank() && cleanResult != "Untitled") cleanResult.take(90) else "Untitled"
 }
 
 fun cleanWikimediaArtist(raw: String): String {
@@ -134,12 +181,12 @@ private fun httpGet(url: String): String {
     try {
         conn.connectTimeout = 15000
         conn.readTimeout = 30000
-        conn.setRequestProperty("User-Agent", "Arteframe/1.3.3 (https://github.com/marc1100/Arteframe; personal TV screensaver)")
+        conn.setRequestProperty("User-Agent", "Arteframe/1.3.4 (https://github.com/marc1100/Arteframe; personal TV screensaver)")
         conn.setRequestProperty("Accept", "application/json")
         val code = conn.responseCode
         if (code != 200) {
             val msg = conn.errorStream?.bufferedReader()?.readText()?.take(300) ?: ""
-            throw Exception("HTTP $code $msg")
+            throw IOException("HTTP $code $msg")
         }
         return conn.inputStream.bufferedReader().readText()
     } finally {
@@ -152,37 +199,46 @@ private fun httpGet(url: String): String {
 // ---------------------------------------------------------------------------
 object LouvreSource : PaintingSource {
     override val name = "The Louvre, Paris"
+    private val state = SourcePaginationState()
 
-    private var gcmContinue: String? = null
+    override suspend fun loadBatch(filterQuery: String): SourceResult = withContext(Dispatchers.IO) {
+        val qClean = filterQuery.replace("-", " ").replace("&", " ").lowercase().trim()
 
-    override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
-        val qClean = filterQuery.replace("-", " ").lowercase().trim()
+        if (state.shouldReset(qClean)) {
+            state.reset(qClean)
+        }
 
-        val baseUrl = if (qClean.isBlank()) {
-            "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Paintings_in_the_Louvre&gcmtype=file&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+        val categoryBaseUrl = "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Paintings_in_the_Louvre&gcmtype=file&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+
+        val primaryUrl = if (qClean.isBlank()) {
+            if (state.gcmContinue != null) "$categoryBaseUrl&gcmcontinue=${state.gcmContinue}" else categoryBaseUrl
         } else {
             val encodedQ = URLEncoder.encode("Paintings in the Louvre $qClean", "UTF-8")
-            "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$encodedQ&gsrnamespace=6&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+            "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$encodedQ&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
         }
 
-        val url = if (gcmContinue != null && qClean.isBlank()) {
-            "$baseUrl&gcmcontinue=$gcmContinue"
-        } else {
-            baseUrl
-        }
-
-        val jsonText = try {
-            httpGet(url)
+        val root = try {
+            val primaryText = httpGet(primaryUrl)
+            val primaryRoot = JSONObject(primaryText)
+            val hasPages = primaryRoot.optJSONObject("query")?.optJSONObject("pages")?.let { it.length() > 0 } ?: false
+            if (!hasPages && qClean.isNotBlank()) {
+                val fallbackUrl = if (state.gcmContinue != null) "$categoryBaseUrl&gcmcontinue=${state.gcmContinue}" else categoryBaseUrl
+                val fallbackText = httpGet(fallbackUrl)
+                JSONObject(fallbackText)
+            } else {
+                primaryRoot
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            return@withContext emptyList()
+            return@withContext SourceResult.Error("Network error: ${e.message}", e)
         }
 
-        val root = JSONObject(jsonText)
         val continueObj = root.optJSONObject("continue")
-        gcmContinue = continueObj?.optString("gcmcontinue") ?: continueObj?.optString("sroffset")
+        state.gcmContinue = continueObj?.optString("gcmcontinue") ?: continueObj?.optString("gsroffset")
 
-        val queryObj = root.optJSONObject("query") ?: return@withContext emptyList()
-        val pagesObj = queryObj.optJSONObject("pages") ?: return@withContext emptyList()
+        val queryObj = root.optJSONObject("query") ?: return@withContext SourceResult.Success(emptyList())
+        val pagesObj = queryObj.optJSONObject("pages") ?: return@withContext SourceResult.Success(emptyList())
         val result = mutableListOf<Painting>()
 
         val keys = pagesObj.keys()
@@ -195,7 +251,11 @@ object LouvreSource : PaintingSource {
             val rawUrl = info.str("url")
             if (rawUrl.isBlank()) continue
 
-            val imageUrl = rawUrl.substringBefore("?")
+            val cleanUrl = rawUrl.substringBefore("?")
+            val lowerUrl = cleanUrl.lowercase()
+            if (!lowerUrl.endsWith(".jpg") && !lowerUrl.endsWith(".jpeg") && !lowerUrl.endsWith(".png") && !lowerUrl.endsWith(".webp")) {
+                continue // Ignore PDFs, SVGs, TIFFs
+            }
 
             val extMeta = info.optJSONObject("extmetadata")
             val titleRaw = extMeta?.optJSONObject("ObjectName")?.str("value") ?: page.str("title")
@@ -213,16 +273,16 @@ object LouvreSource : PaintingSource {
                     artist = artistClean.take(70),
                     date = dateClean,
                     museum = name,
-                    imageUrl = imageUrl
+                    imageUrl = cleanUrl
                 )
             )
         }
 
         if (result.isEmpty()) {
-            gcmContinue = null
+            state.gcmContinue = null
         }
 
-        result
+        SourceResult.Success(result)
     }
 }
 
@@ -231,37 +291,46 @@ object LouvreSource : PaintingSource {
 // ---------------------------------------------------------------------------
 object OrsaySource : PaintingSource {
     override val name = "Musée d'Orsay, Paris"
+    private val state = SourcePaginationState()
 
-    private var gcmContinue: String? = null
+    override suspend fun loadBatch(filterQuery: String): SourceResult = withContext(Dispatchers.IO) {
+        val qClean = filterQuery.replace("-", " ").replace("&", " ").lowercase().trim()
 
-    override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
-        val qClean = filterQuery.replace("-", " ").lowercase().trim()
+        if (state.shouldReset(qClean)) {
+            state.reset(qClean)
+        }
 
-        val baseUrl = if (qClean.isBlank()) {
-            "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Paintings_in_the_Mus%C3%A9e_d%27Orsay&gcmtype=file&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+        val categoryBaseUrl = "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Paintings_in_the_Mus%C3%A9e_d%27Orsay&gcmtype=file&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+
+        val primaryUrl = if (qClean.isBlank()) {
+            if (state.gcmContinue != null) "$categoryBaseUrl&gcmcontinue=${state.gcmContinue}" else categoryBaseUrl
         } else {
             val encodedQ = URLEncoder.encode("Paintings in the Musée d'Orsay $qClean", "UTF-8")
-            "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$encodedQ&gsrnamespace=6&gcmlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
+            "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$encodedQ&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url|extmetadata&format=json"
         }
 
-        val url = if (gcmContinue != null && qClean.isBlank()) {
-            "$baseUrl&gcmcontinue=$gcmContinue"
-        } else {
-            baseUrl
-        }
-
-        val jsonText = try {
-            httpGet(url)
+        val root = try {
+            val primaryText = httpGet(primaryUrl)
+            val primaryRoot = JSONObject(primaryText)
+            val hasPages = primaryRoot.optJSONObject("query")?.optJSONObject("pages")?.let { it.length() > 0 } ?: false
+            if (!hasPages && qClean.isNotBlank()) {
+                val fallbackUrl = if (state.gcmContinue != null) "$categoryBaseUrl&gcmcontinue=${state.gcmContinue}" else categoryBaseUrl
+                val fallbackText = httpGet(fallbackUrl)
+                JSONObject(fallbackText)
+            } else {
+                primaryRoot
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            return@withContext emptyList()
+            return@withContext SourceResult.Error("Network error: ${e.message}", e)
         }
 
-        val root = JSONObject(jsonText)
         val continueObj = root.optJSONObject("continue")
-        gcmContinue = continueObj?.optString("gcmcontinue") ?: continueObj?.optString("sroffset")
+        state.gcmContinue = continueObj?.optString("gcmcontinue") ?: continueObj?.optString("gsroffset")
 
-        val queryObj = root.optJSONObject("query") ?: return@withContext emptyList()
-        val pagesObj = queryObj.optJSONObject("pages") ?: return@withContext emptyList()
+        val queryObj = root.optJSONObject("query") ?: return@withContext SourceResult.Success(emptyList())
+        val pagesObj = queryObj.optJSONObject("pages") ?: return@withContext SourceResult.Success(emptyList())
         val result = mutableListOf<Painting>()
 
         val keys = pagesObj.keys()
@@ -274,7 +343,11 @@ object OrsaySource : PaintingSource {
             val rawUrl = info.str("url")
             if (rawUrl.isBlank()) continue
 
-            val imageUrl = rawUrl.substringBefore("?")
+            val cleanUrl = rawUrl.substringBefore("?")
+            val lowerUrl = cleanUrl.lowercase()
+            if (!lowerUrl.endsWith(".jpg") && !lowerUrl.endsWith(".jpeg") && !lowerUrl.endsWith(".png") && !lowerUrl.endsWith(".webp")) {
+                continue // Ignore PDFs, SVGs, TIFFs
+            }
 
             val extMeta = info.optJSONObject("extmetadata")
             val titleRaw = extMeta?.optJSONObject("ObjectName")?.str("value") ?: page.str("title")
@@ -292,16 +365,16 @@ object OrsaySource : PaintingSource {
                     artist = artistClean.take(70),
                     date = dateClean,
                     museum = name,
-                    imageUrl = imageUrl
+                    imageUrl = cleanUrl
                 )
             )
         }
 
         if (result.isEmpty()) {
-            gcmContinue = null
+            state.gcmContinue = null
         }
 
-        result
+        SourceResult.Success(result)
     }
 }
 
@@ -310,13 +383,15 @@ object OrsaySource : PaintingSource {
 // ---------------------------------------------------------------------------
 object ClevelandSource : PaintingSource {
     override val name = "Cleveland Museum of Art"
+    private val state = SourcePaginationState()
 
-    private var lastQuery = ""
-    private var currentSkip = 0
-    private var totalResults = 0
-
-    override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
+    override suspend fun loadBatch(filterQuery: String): SourceResult = withContext(Dispatchers.IO) {
         val searchApiQuery = filterQuery.replace("-", " ").trim()
+
+        if (state.shouldReset(searchApiQuery)) {
+            state.reset(searchApiQuery)
+        }
+
         val encodedQuery = if (searchApiQuery.isNotBlank()) URLEncoder.encode(searchApiQuery, "UTF-8") else ""
 
         val url = if (encodedQuery.isBlank()) {
@@ -325,30 +400,33 @@ object ClevelandSource : PaintingSource {
                     "?cc0&has_image=1&type=Painting&limit=20&skip=$skip" +
                     "&fields=title,creation_date,creators,images"
         } else {
-            if (searchApiQuery != lastQuery) {
-                lastQuery = searchApiQuery
-                currentSkip = 0
-                totalResults = 0
-            } else if (totalResults > 0) {
-                currentSkip += 20
-                if (currentSkip >= totalResults) {
-                    currentSkip = 0
+            if (state.totalResults > 0) {
+                state.currentSkip += 20
+                if (state.currentSkip >= state.totalResults) {
+                    state.currentSkip = 0
                 }
             }
             "https://openaccess-api.clevelandart.org/api/artworks/" +
-                    "?cc0&has_image=1&limit=20&skip=$currentSkip&q=$encodedQuery" +
+                    "?cc0&has_image=1&limit=20&skip=${state.currentSkip}&q=$encodedQuery" +
                     "&fields=title,creation_date,creators,images"
         }
 
         val text = try {
             httpGet(url)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            return@withContext emptyList()
+            return@withContext SourceResult.Error("Network error: ${e.message}", e)
         }
 
-        val jsonObj = JSONObject(text)
-        totalResults = jsonObj.optJSONObject("info")?.optInt("total", 0) ?: 0
-        val data = jsonObj.optJSONArray("data") ?: return@withContext emptyList()
+        val jsonObj = try {
+            JSONObject(text)
+        } catch (e: Exception) {
+            return@withContext SourceResult.Error("Invalid JSON from Cleveland API", e)
+        }
+
+        state.totalResults = jsonObj.optJSONObject("info")?.optInt("total", 0) ?: 0
+        val data = jsonObj.optJSONArray("data") ?: return@withContext SourceResult.Success(emptyList())
         val result = mutableListOf<Painting>()
         for (i in 0 until data.length()) {
             val o = data.getJSONObject(i)
@@ -373,11 +451,11 @@ object ClevelandSource : PaintingSource {
             )
         }
 
-        if (result.isEmpty() && currentSkip > 0) {
-            currentSkip = 0
+        if (result.isEmpty() && state.currentSkip > 0) {
+            state.currentSkip = 0
         }
 
-        result
+        SourceResult.Success(result)
     }
 }
 
@@ -390,48 +468,69 @@ object MetSource : PaintingSource {
     private const val SEARCH = "https://collectionapi.metmuseum.org/public/collection/v1.1/search"
     private const val OBJECT = "https://collectionapi.metmuseum.org/public/collection/v1/objects"
 
-    private var lastQuery = ""
-    private var cachedIds = listOf<Int>()
-    private var currentOffset = 0
+    private val state = SourcePaginationState()
 
-    override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
+    override suspend fun loadBatch(filterQuery: String): SourceResult = withContext(Dispatchers.IO) {
         val searchApiQuery = filterQuery.replace("-", " ").trim()
 
         if (searchApiQuery.isBlank()) {
             val offset = (0..2600).random()
             val searchUrl = "$SEARCH?hasImages=true&departmentId=11&medium=Paintings&offset=$offset&limit=20"
-            val jsonText = try { httpGet(searchUrl) } catch (e: Exception) { return@withContext emptyList() }
-            val idsArray = JSONObject(jsonText).optJSONArray("objectIDs") ?: return@withContext emptyList()
+            val jsonText = try {
+                httpGet(searchUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@withContext SourceResult.Error("Network error: ${e.message}", e)
+            }
+
+            val idsArray = try {
+                JSONObject(jsonText).optJSONArray("objectIDs")
+            } catch (e: Exception) {
+                return@withContext SourceResult.Error("Invalid JSON from Met API", e)
+            } ?: return@withContext SourceResult.Success(emptyList())
+
             return@withContext fetchObjectsBatch(idsArray)
         }
 
-        if (searchApiQuery != lastQuery || cachedIds.isEmpty()) {
-            lastQuery = searchApiQuery
-            currentOffset = 0
+        if (state.shouldReset(searchApiQuery) || state.cachedIds.isEmpty()) {
+            state.reset(searchApiQuery)
             val encodedQuery = URLEncoder.encode(searchApiQuery, "UTF-8")
             val searchUrl = "$SEARCH?hasImages=true&q=$encodedQuery"
-            val jsonText = try { httpGet(searchUrl) } catch (e: Exception) { return@withContext emptyList() }
-            val idsArray = JSONObject(jsonText).optJSONArray("objectIDs") ?: return@withContext emptyList()
+            val jsonText = try {
+                httpGet(searchUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@withContext SourceResult.Error("Network error: ${e.message}", e)
+            }
+
+            val idsArray = try {
+                JSONObject(jsonText).optJSONArray("objectIDs")
+            } catch (e: Exception) {
+                return@withContext SourceResult.Error("Invalid JSON from Met API", e)
+            } ?: return@withContext SourceResult.Success(emptyList())
+
             val list = mutableListOf<Int>()
             for (i in 0 until idsArray.length()) {
                 list.add(idsArray.getInt(i))
             }
-            cachedIds = list
+            state.cachedIds = list
         }
 
-        if (cachedIds.isEmpty()) return@withContext emptyList()
+        if (state.cachedIds.isEmpty()) return@withContext SourceResult.Success(emptyList())
 
-        if (currentOffset >= cachedIds.size) {
-            currentOffset = 0
-            cachedIds = cachedIds.shuffled()
+        if (state.currentOffset >= state.cachedIds.size) {
+            state.currentOffset = 0
+            state.cachedIds = state.cachedIds.shuffled()
         }
 
-        val startIndex = currentOffset
-        val endIndex = minOf(cachedIds.size, startIndex + 20)
-        currentOffset = endIndex
+        val startIndex = state.currentOffset
+        val endIndex = minOf(state.cachedIds.size, startIndex + 20)
+        state.currentOffset = endIndex
 
-        val batchIds = cachedIds.subList(startIndex, endIndex)
-        coroutineScope {
+        val batchIds = state.cachedIds.subList(startIndex, endIndex)
+        val loaded = coroutineScope {
             batchIds.map { id ->
                 async {
                     try { fetchObject(id) }
@@ -440,30 +539,26 @@ object MetSource : PaintingSource {
                 }
             }.awaitAll().filterNotNull()
         }
+
+        SourceResult.Success(loaded)
     }
 
-    private fun fetchObjectsBatch(idsArray: org.json.JSONArray): List<Painting> {
+    private suspend fun fetchObjectsBatch(idsArray: org.json.JSONArray): SourceResult = coroutineScope {
         val total = idsArray.length()
-        if (total == 0) return emptyList()
+        if (total == 0) return@coroutineScope SourceResult.Success(emptyList())
         val startIndex = if (total > 20) (0..(total - 20)).random() else 0
         val endIndex = minOf(total, startIndex + 20)
         val batchIds = (startIndex until endIndex).map { idsArray.getInt(it) }
 
-        return try {
-            kotlinx.coroutines.runBlocking {
-                coroutineScope {
-                    batchIds.map { id ->
-                        async {
-                            try { fetchObject(id) }
-                            catch (e: CancellationException) { throw e }
-                            catch (e: Exception) { null }
-                        }
-                    }.awaitAll().filterNotNull()
-                }
+        val loaded = batchIds.map { id ->
+            async {
+                try { fetchObject(id) }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { null }
             }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        }.awaitAll().filterNotNull()
+
+        SourceResult.Success(loaded)
     }
 
     private fun fetchObject(id: Int): Painting? {
@@ -485,40 +580,45 @@ object MetSource : PaintingSource {
 // ---------------------------------------------------------------------------
 object ChicagoSource : PaintingSource {
     override val name = "Art Institute of Chicago"
+    private val state = SourcePaginationState()
 
-    private var lastQuery = ""
-    private var currentPage = 1
-    private var totalPages = 1
-
-    override suspend fun loadBatch(filterQuery: String): List<Painting> = withContext(Dispatchers.IO) {
+    override suspend fun loadBatch(filterQuery: String): SourceResult = withContext(Dispatchers.IO) {
         val searchApiQuery = filterQuery.replace("-", " ").trim()
+
+        if (state.shouldReset(searchApiQuery)) {
+            state.reset(searchApiQuery)
+        }
+
         val encodedQuery = if (searchApiQuery.isNotBlank()) URLEncoder.encode(searchApiQuery, "UTF-8") else ""
         val url = if (encodedQuery.isBlank()) {
             val page = (1..150).random()
             "https://api.artic.edu/api/v1/artworks?page=$page&limit=20&fields=id,title,artist_display,date_display,image_id,is_public_domain"
         } else {
-            if (searchApiQuery != lastQuery) {
-                lastQuery = searchApiQuery
-                currentPage = 1
-                totalPages = 1
-            } else if (totalPages > 1) {
-                currentPage++
-                if (currentPage > minOf(totalPages, 30)) {
-                    currentPage = 1
+            if (state.totalPages > 1) {
+                state.currentPage++
+                if (state.currentPage > minOf(state.totalPages, 30)) {
+                    state.currentPage = 1
                 }
             }
-            "https://api.artic.edu/api/v1/artworks/search?q=$encodedQuery&page=$currentPage&limit=20&fields=id,title,artist_display,date_display,image_id,is_public_domain"
+            "https://api.artic.edu/api/v1/artworks/search?q=$encodedQuery&page=${state.currentPage}&limit=20&fields=id,title,artist_display,date_display,image_id,is_public_domain"
         }
 
         val text = try {
             httpGet(url)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            return@withContext emptyList()
+            return@withContext SourceResult.Error("Network error: ${e.message}", e)
         }
 
-        val jsonObj = JSONObject(text)
-        totalPages = jsonObj.optJSONObject("pagination")?.optInt("total_pages", 1) ?: 1
-        val data = jsonObj.optJSONArray("data") ?: return@withContext emptyList()
+        val jsonObj = try {
+            JSONObject(text)
+        } catch (e: Exception) {
+            return@withContext SourceResult.Error("Invalid JSON from Chicago API", e)
+        }
+
+        state.totalPages = jsonObj.optJSONObject("pagination")?.optInt("total_pages", 1) ?: 1
+        val data = jsonObj.optJSONArray("data") ?: return@withContext SourceResult.Success(emptyList())
         val result = mutableListOf<Painting>()
 
         for (i in 0 until data.length()) {
@@ -541,10 +641,10 @@ object ChicagoSource : PaintingSource {
             )
         }
 
-        if (result.isEmpty() && currentPage > 1) {
-            currentPage = 1
+        if (result.isEmpty() && state.currentPage > 1) {
+            state.currentPage = 1
         }
 
-        result
+        SourceResult.Success(result)
     }
 }

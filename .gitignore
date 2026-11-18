@@ -5,6 +5,11 @@
 *.dex
 *.class
 
+# Keystore & Signing files
+*.jks
+*.keystore
+keystore.properties
+
 # Generated files
 bin/
 gen/
