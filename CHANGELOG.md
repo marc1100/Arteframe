@@ -2,6 +2,18 @@
 
 All notable changes to **Arteframe** will be documented in this file.
 
+## [1.3.5] - 2026-11-18
+
+### Added
+- **Academic Styles & Movements Catalog (50 Movements)**: Added a TV-optimized two-column master-detail dialog for choosing 50 academic art movements categorized chronologically across 7 historical eras.
+- **Architectural Refactoring**:
+  - Extracted queue loading, filtering, and pre-caching into `ArtworkRepository`.
+  - Extracted UI components (`PaintingDisplayItem`, `ArtworkCaptionOverlay`, `FavoriteStarButton`, `PauseIndicatorButton`) into `SlideshowComponents`.
+  - Extracted 75 master painters catalog into `ArtistCatalog` and `ArtistPickerDialog`.
+  - Replaced `runBlocking` in MetSource with suspend `coroutineScope`.
+  - Encapsulated explicit source pagination state (`SourcePaginationState`).
+- **Automated GitHub Actions CI/CD**: Added `.github/workflows/ci.yml` and `.github/workflows/release.yml` with strict release signing verification (`apksigner`), tag matching, and automated GitHub release publishing.
+
 ## [1.3.4] - 2026-11-02
 
 ### Added

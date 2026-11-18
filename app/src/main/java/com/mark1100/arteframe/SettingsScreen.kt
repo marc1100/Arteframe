@@ -223,7 +223,7 @@ fun SettingsScreen(
 
         // Footer Text
         Text(
-            text = "Arteframe v1.3.4 (build 048) • © mark1100",
+            text = "Arteframe v1.3.5 (build 045) • © mark1100",
             color = Color(0xFF666666),
             fontSize = 14.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally)
