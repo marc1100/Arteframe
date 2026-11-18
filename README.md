@@ -1,4 +1,4 @@
-# 🖼️ Arteframe (v1.3.5)
+# 🖼️ Arteframe (v1.3.6)
 
 **Arteframe** is an open-source Android TV and Android screensaver application that transforms your TV into a living digital art gallery. It displays high-resolution masterpieces of fine art from world-renowned open-access museum collections, complete with artwork details (artist, title, creation year, and museum).
 
@@ -14,6 +14,7 @@ All artworks are sourced directly from official museum open-access feeds under C
   - **Art Institute of Chicago**
   - **The Louvre, Paris** (via Wikimedia Commons MediaWiki API)
   - **Musée d'Orsay, Paris** (via Wikimedia Commons MediaWiki API)
+  - **Rijksmuseum, Amsterdam** (via Wikimedia Commons MediaWiki API)
 - **Academic Art Movements Catalog (50 Styles & Movements)**: Wide two-column master-detail selector for browsing and filtering 50 standard art movements categorized chronologically across 7 historical eras.
 - **Famous Artists Catalog (75 CC0 Masters)**: Wide two-column master-detail selector for browsing and filtering 75 public domain master painters categorized by movement and era.
 - **Automated GitHub Actions CI/CD**: Fully automated release compilation, testing, signing, and GitHub Release deployment via `.github/workflows/release.yml`.

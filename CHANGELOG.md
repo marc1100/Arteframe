@@ -2,6 +2,13 @@
 
 All notable changes to **Arteframe** will be documented in this file.
 
+## [1.3.6] - 2026-11-18
+
+### Added
+- **Rijksmuseum Museum Integration**: Integrated MediaWiki Action API for streaming high-resolution masterpieces directly from Amsterdam, adding **Rijksmuseum, Amsterdam** to the active museum sources (`Category:Paintings_in_the_Rijksmuseum_Amsterdam`).
+- **Robust Wikimedia Search Pagination**: Fixed search generator pagination by correctly handling `gsroffset` instead of `gcmcontinue`, completely eliminating artwork repetition.
+- **Advanced HTML Title Sanitization**: Implemented recursive HTML tag and attribute fragment stripping (`<span class=`, `<a href=`) to ensure pristine, uncorrupted artwork captions on TV screens.
+
 ## [1.3.5] - 2026-11-18
 
 ### Added

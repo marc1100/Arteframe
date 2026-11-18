@@ -48,6 +48,7 @@ fun SettingsScreen(
     var chicagoEnabled by remember { mutableStateOf(settingsManager.chicagoEnabled) }
     var louvreEnabled by remember { mutableStateOf(settingsManager.louvreEnabled) }
     var orsayEnabled by remember { mutableStateOf(settingsManager.orsayEnabled) }
+    var rijksmuseumEnabled by remember { mutableStateOf(settingsManager.rijksmuseumEnabled) }
     var favoritesOnlyEnabled by remember { mutableStateOf(settingsManager.favoritesOnlyEnabled) }
     var intervalSeconds by remember { mutableIntStateOf(settingsManager.intervalSeconds) }
     var captionMode by remember { mutableStateOf(settingsManager.captionMode) }
@@ -98,6 +99,7 @@ fun SettingsScreen(
             chicagoEnabled = chicagoEnabled,
             louvreEnabled = louvreEnabled,
             orsayEnabled = orsayEnabled,
+            rijksmuseumEnabled = rijksmuseumEnabled,
             onClevelandChange = { checked ->
                 clevelandEnabled = checked
                 settingsManager.clevelandEnabled = checked
@@ -117,6 +119,10 @@ fun SettingsScreen(
             onOrsayChange = { checked ->
                 orsayEnabled = checked
                 settingsManager.orsayEnabled = checked
+            },
+            onRijksmuseumChange = { checked ->
+                rijksmuseumEnabled = checked
+                settingsManager.rijksmuseumEnabled = checked
             }
         )
 
@@ -223,7 +229,7 @@ fun SettingsScreen(
 
         // Footer Text
         Text(
-            text = "Arteframe v1.3.5 (build 045) • © mark1100",
+            text = "Arteframe v1.3.6 (build 052) • © mark1100",
             color = Color(0xFF666666),
             fontSize = 14.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -263,11 +269,13 @@ private fun MuseumSourcesSection(
     chicagoEnabled: Boolean,
     louvreEnabled: Boolean,
     orsayEnabled: Boolean,
+    rijksmuseumEnabled: Boolean,
     onClevelandChange: (Boolean) -> Unit,
     onMetChange: (Boolean) -> Unit,
     onChicagoChange: (Boolean) -> Unit,
     onLouvreChange: (Boolean) -> Unit,
-    onOrsayChange: (Boolean) -> Unit
+    onOrsayChange: (Boolean) -> Unit,
+    onRijksmuseumChange: (Boolean) -> Unit
 ) {
     Text(
         text = "Museum Sources",
@@ -282,7 +290,7 @@ private fun MuseumSourcesSection(
         subtitle = "Free CC0 collection from the Cleveland Museum of Art",
         checked = clevelandEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled) return@SettingSwitchRow
+            if (!checked && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
             onClevelandChange(checked)
         }
     )
@@ -294,7 +302,7 @@ private fun MuseumSourcesSection(
         subtitle = "Free CC0 collection from The Met, New York",
         checked = metEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !clevelandEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled) return@SettingSwitchRow
+            if (!checked && !clevelandEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
             onMetChange(checked)
         }
     )
@@ -306,7 +314,7 @@ private fun MuseumSourcesSection(
         subtitle = "Free CC0 collection from the Art Institute of Chicago",
         checked = chicagoEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !clevelandEnabled && !metEnabled && !louvreEnabled && !orsayEnabled) return@SettingSwitchRow
+            if (!checked && !clevelandEnabled && !metEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
             onChicagoChange(checked)
         }
     )
@@ -318,7 +326,7 @@ private fun MuseumSourcesSection(
         subtitle = "World-renowned masterpieces from The Louvre, Paris (Wikimedia Commons)",
         checked = louvreEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !orsayEnabled) return@SettingSwitchRow
+            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !orsayEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
             onLouvreChange(checked)
         }
     )
@@ -330,8 +338,20 @@ private fun MuseumSourcesSection(
         subtitle = "World's finest Impressionist masterpieces from Musée d'Orsay, Paris (Wikimedia Commons)",
         checked = orsayEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled) return@SettingSwitchRow
+            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
             onOrsayChange(checked)
+        }
+    )
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    SettingSwitchRow(
+        title = "Rijksmuseum, Amsterdam",
+        subtitle = "Masterpieces of Rembrandt, Vermeer & Dutch Masters from Rijksmuseum, Amsterdam (Wikimedia Commons)",
+        checked = rijksmuseumEnabled,
+        onCheckedChange = { checked ->
+            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled) return@SettingSwitchRow
+            onRijksmuseumChange(checked)
         }
     )
 }
