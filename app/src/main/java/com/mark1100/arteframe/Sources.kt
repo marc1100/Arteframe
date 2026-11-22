@@ -77,7 +77,9 @@ val allSources: List<PaintingSource> = listOf(
     ChicagoSource,
     LouvreSource,
     OrsaySource,
-    RijksmuseumSource
+    RijksmuseumSource,
+    NationalGalleryLondonSource,
+    NationalGalleryWashingtonSource
 )
 
 /** Get active sources based on user settings. */
@@ -92,6 +94,8 @@ fun getEnabledSources(settings: AppSettings, context: Context? = null): List<Pai
     if (settings.louvreEnabled) list.add(LouvreSource)
     if (settings.orsayEnabled) list.add(OrsaySource)
     if (settings.rijksmuseumEnabled) list.add(RijksmuseumSource)
+    if (settings.nationalGalleryLondonEnabled) list.add(NationalGalleryLondonSource)
+    if (settings.nationalGalleryWashingtonEnabled) list.add(NationalGalleryWashingtonSource)
     return list
 }
 
@@ -361,6 +365,28 @@ object RijksmuseumSource : PaintingSource {
 
     override suspend fun loadBatch(filterQuery: String): SourceResult =
         loadWikimediaBatch(name, "Category:Paintings_in_the_Rijksmuseum_Amsterdam", filterQuery, state)
+}
+
+// ---------------------------------------------------------------------------
+// The National Gallery, London (Wikimedia Commons MediaWiki Action API).
+// ---------------------------------------------------------------------------
+object NationalGalleryLondonSource : PaintingSource {
+    override val name = "The National Gallery, London"
+    private val state = SourcePaginationState()
+
+    override suspend fun loadBatch(filterQuery: String): SourceResult =
+        loadWikimediaBatch(name, "Category:Paintings_in_the_National_Gallery,_London", filterQuery, state)
+}
+
+// ---------------------------------------------------------------------------
+// National Gallery of Art, Washington (Wikimedia Commons MediaWiki Action API).
+// ---------------------------------------------------------------------------
+object NationalGalleryWashingtonSource : PaintingSource {
+    override val name = "National Gallery of Art, Washington"
+    private val state = SourcePaginationState()
+
+    override suspend fun loadBatch(filterQuery: String): SourceResult =
+        loadWikimediaBatch(name, "Category:Paintings_in_the_National_Gallery_of_Art_(Washington,_D.C.)", filterQuery, state)
 }
 
 // ---------------------------------------------------------------------------

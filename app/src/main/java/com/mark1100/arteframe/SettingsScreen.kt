@@ -21,6 +21,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -49,6 +51,8 @@ fun SettingsScreen(
     var louvreEnabled by remember { mutableStateOf(settingsManager.louvreEnabled) }
     var orsayEnabled by remember { mutableStateOf(settingsManager.orsayEnabled) }
     var rijksmuseumEnabled by remember { mutableStateOf(settingsManager.rijksmuseumEnabled) }
+    var nationalGalleryLondonEnabled by remember { mutableStateOf(settingsManager.nationalGalleryLondonEnabled) }
+    var nationalGalleryWashingtonEnabled by remember { mutableStateOf(settingsManager.nationalGalleryWashingtonEnabled) }
     var favoritesOnlyEnabled by remember { mutableStateOf(settingsManager.favoritesOnlyEnabled) }
     var intervalSeconds by remember { mutableIntStateOf(settingsManager.intervalSeconds) }
     var captionMode by remember { mutableStateOf(settingsManager.captionMode) }
@@ -100,6 +104,8 @@ fun SettingsScreen(
             louvreEnabled = louvreEnabled,
             orsayEnabled = orsayEnabled,
             rijksmuseumEnabled = rijksmuseumEnabled,
+            nationalGalleryLondonEnabled = nationalGalleryLondonEnabled,
+            nationalGalleryWashingtonEnabled = nationalGalleryWashingtonEnabled,
             onClevelandChange = { checked ->
                 clevelandEnabled = checked
                 settingsManager.clevelandEnabled = checked
@@ -123,6 +129,14 @@ fun SettingsScreen(
             onRijksmuseumChange = { checked ->
                 rijksmuseumEnabled = checked
                 settingsManager.rijksmuseumEnabled = checked
+            },
+            onNationalGalleryLondonChange = { checked ->
+                nationalGalleryLondonEnabled = checked
+                settingsManager.nationalGalleryLondonEnabled = checked
+            },
+            onNationalGalleryWashingtonChange = { checked ->
+                nationalGalleryWashingtonEnabled = checked
+                settingsManager.nationalGalleryWashingtonEnabled = checked
             }
         )
 
@@ -134,6 +148,25 @@ fun SettingsScreen(
             onIntervalSelected = { sec ->
                 intervalSeconds = sec
                 settingsManager.intervalSeconds = sec
+            }
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Custom Keyword Search Section
+        CustomSearchSection(
+            settingsManager = settingsManager,
+            currentFilterQuery = currentFilterQuery,
+            filterCategory = settingsManager.filterCategory,
+            onSearchQuerySubmitted = { query ->
+                currentFilterQuery = query
+                settingsManager.filterCategory = "Search"
+                settingsManager.filterQuery = query
+            },
+            onClearSearch = {
+                currentFilterQuery = ""
+                settingsManager.filterCategory = "ALL"
+                settingsManager.filterQuery = ""
             }
         )
 
@@ -229,11 +262,157 @@ fun SettingsScreen(
 
         // Footer Text
         Text(
-            text = "Arteframe v1.3.6 (build 052) • © mark1100",
+            text = "Arteframe v1.3.6 (build 056) • © mark1100",
             color = Color(0xFF666666),
             fontSize = 14.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
+    }
+}
+
+@Composable
+private fun CustomSearchSection(
+    settingsManager: SettingsManager,
+    currentFilterQuery: String,
+    filterCategory: String,
+    onSearchQuerySubmitted: (String) -> Unit,
+    onClearSearch: () -> Unit
+) {
+    var searchText by remember(currentFilterQuery, filterCategory) {
+        mutableStateOf(if (filterCategory == "Search") currentFilterQuery else "")
+    }
+    var searchScope by remember { mutableStateOf(settingsManager.searchScope) }
+    var isCardFocused by remember { mutableStateOf(false) }
+
+    val scopeOptions = listOf(
+        "ALL" to "🔍 All Fields",
+        "ARTWORKS" to "🖼️ Titles & Subjects Only",
+        "ARTISTS" to "🎨 Artist Names Only"
+    )
+
+    Text(
+        text = "Custom Keyword Search",
+        color = Color(0xFFE0E0E0),
+        fontSize = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(bottom = 4.dp)
+    )
+    Text(
+        text = "Type any word, artist, subject, or description (e.g. \"coffee\", \"sunset\", \"Venice\", \"winter\")",
+        color = Color(0xFFAAAAAA),
+        fontSize = 14.sp,
+        modifier = Modifier.padding(bottom = 12.dp)
+    )
+
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (filterCategory == "Search" && currentFilterQuery.isNotBlank()) Color(0xFF1565C0) else Color(0xFF2A2A2A)
+        ),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { isCardFocused = it.isFocused }
+            .border(
+                width = if (isCardFocused) 3.dp else 0.dp,
+                color = if (isCardFocused) Color.White else Color.Transparent,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(16.dp)
+    ) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "🔍",
+                    fontSize = 22.sp,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+
+                OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { newText ->
+                        searchText = newText
+                        if (newText.isNotBlank()) {
+                            onSearchQuerySubmitted(newText)
+                        } else {
+                            onClearSearch()
+                        }
+                    },
+                    placeholder = {
+                        Text("Search anything... (e.g. coffee, sunset, Venice)", color = Color(0xFF888888), fontSize = 16.sp)
+                    },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFF42A5F5),
+                        unfocusedBorderColor = Color(0xFF555555),
+                        focusedContainerColor = Color(0xFF1E1E1E),
+                        unfocusedContainerColor = Color(0xFF1E1E1E)
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (searchText.isNotBlank()) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Button(
+                        onClick = {
+                            searchText = ""
+                            onClearSearch()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Clear", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Search Scope Selector Buttons
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                scopeOptions.forEach { (scopeKey, label) ->
+                    val isSelected = searchScope == scopeKey
+                    var isOptionFocused by remember { mutableStateOf(false) }
+
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) Color(0xFF388E3C) else Color(0xFF1E1E1E)
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .onFocusChanged { isOptionFocused = it.isFocused }
+                            .border(
+                                width = if (isOptionFocused) 2.dp else 0.dp,
+                                color = if (isOptionFocused) Color.White else Color.Transparent,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .clickable {
+                                searchScope = scopeKey
+                                settingsManager.searchScope = scopeKey
+                                if (searchText.isNotBlank()) {
+                                    onSearchQuerySubmitted(searchText)
+                                }
+                            }
+                    ) {
+                        Text(
+                            text = label,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -270,12 +449,16 @@ private fun MuseumSourcesSection(
     louvreEnabled: Boolean,
     orsayEnabled: Boolean,
     rijksmuseumEnabled: Boolean,
+    nationalGalleryLondonEnabled: Boolean,
+    nationalGalleryWashingtonEnabled: Boolean,
     onClevelandChange: (Boolean) -> Unit,
     onMetChange: (Boolean) -> Unit,
     onChicagoChange: (Boolean) -> Unit,
     onLouvreChange: (Boolean) -> Unit,
     onOrsayChange: (Boolean) -> Unit,
-    onRijksmuseumChange: (Boolean) -> Unit
+    onRijksmuseumChange: (Boolean) -> Unit,
+    onNationalGalleryLondonChange: (Boolean) -> Unit,
+    onNationalGalleryWashingtonChange: (Boolean) -> Unit
 ) {
     Text(
         text = "Museum Sources",
@@ -290,7 +473,7 @@ private fun MuseumSourcesSection(
         subtitle = "Free CC0 collection from the Cleveland Museum of Art",
         checked = clevelandEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
+            if (!checked && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled && !nationalGalleryLondonEnabled && !nationalGalleryWashingtonEnabled) return@SettingSwitchRow
             onClevelandChange(checked)
         }
     )
@@ -302,7 +485,7 @@ private fun MuseumSourcesSection(
         subtitle = "Free CC0 collection from The Met, New York",
         checked = metEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !clevelandEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
+            if (!checked && !clevelandEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled && !nationalGalleryLondonEnabled && !nationalGalleryWashingtonEnabled) return@SettingSwitchRow
             onMetChange(checked)
         }
     )
@@ -314,7 +497,7 @@ private fun MuseumSourcesSection(
         subtitle = "Free CC0 collection from the Art Institute of Chicago",
         checked = chicagoEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !clevelandEnabled && !metEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
+            if (!checked && !clevelandEnabled && !metEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled && !nationalGalleryLondonEnabled && !nationalGalleryWashingtonEnabled) return@SettingSwitchRow
             onChicagoChange(checked)
         }
     )
@@ -326,7 +509,7 @@ private fun MuseumSourcesSection(
         subtitle = "World-renowned masterpieces from The Louvre, Paris (Wikimedia Commons)",
         checked = louvreEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !orsayEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
+            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !orsayEnabled && !rijksmuseumEnabled && !nationalGalleryLondonEnabled && !nationalGalleryWashingtonEnabled) return@SettingSwitchRow
             onLouvreChange(checked)
         }
     )
@@ -338,7 +521,7 @@ private fun MuseumSourcesSection(
         subtitle = "World's finest Impressionist masterpieces from Musée d'Orsay, Paris (Wikimedia Commons)",
         checked = orsayEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled && !rijksmuseumEnabled) return@SettingSwitchRow
+            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled && !rijksmuseumEnabled && !nationalGalleryLondonEnabled && !nationalGalleryWashingtonEnabled) return@SettingSwitchRow
             onOrsayChange(checked)
         }
     )
@@ -350,8 +533,32 @@ private fun MuseumSourcesSection(
         subtitle = "Masterpieces of Rembrandt, Vermeer & Dutch Masters from Rijksmuseum, Amsterdam (Wikimedia Commons)",
         checked = rijksmuseumEnabled,
         onCheckedChange = { checked ->
-            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled) return@SettingSwitchRow
+            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled && !nationalGalleryLondonEnabled && !nationalGalleryWashingtonEnabled) return@SettingSwitchRow
             onRijksmuseumChange(checked)
+        }
+    )
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    SettingSwitchRow(
+        title = "The National Gallery, London",
+        subtitle = "British and European masterpieces from The National Gallery, London (Wikimedia Commons)",
+        checked = nationalGalleryLondonEnabled,
+        onCheckedChange = { checked ->
+            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled && !nationalGalleryWashingtonEnabled) return@SettingSwitchRow
+            onNationalGalleryLondonChange(checked)
+        }
+    )
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    SettingSwitchRow(
+        title = "National Gallery of Art, Washington",
+        subtitle = "Masterpieces of Da Vinci, Vermeer & Impressionists from NGA Washington, D.C. (Wikimedia Commons)",
+        checked = nationalGalleryWashingtonEnabled,
+        onCheckedChange = { checked ->
+            if (!checked && !clevelandEnabled && !metEnabled && !chicagoEnabled && !louvreEnabled && !orsayEnabled && !rijksmuseumEnabled && !nationalGalleryLondonEnabled) return@SettingSwitchRow
+            onNationalGalleryWashingtonChange(checked)
         }
     )
 }

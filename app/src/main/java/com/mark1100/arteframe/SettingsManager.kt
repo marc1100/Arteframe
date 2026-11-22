@@ -16,6 +16,8 @@ data class AppSettings(
     val louvreEnabled: Boolean = true,
     val orsayEnabled: Boolean = true,
     val rijksmuseumEnabled: Boolean = true,
+    val nationalGalleryLondonEnabled: Boolean = true,
+    val nationalGalleryWashingtonEnabled: Boolean = true,
     val favoritesOnlyEnabled: Boolean = false,
     val intervalSeconds: Int = 15,
     val captionMode: String = "AUTO_HIDE", // "AUTO_HIDE", "ALWAYS", "OFF"
@@ -23,7 +25,8 @@ data class AppSettings(
     val kenBurnsEnabled: Boolean = true,
     val parallaxEnabled: Boolean = true,
     val filterCategory: String = "ALL",
-    val filterQuery: String = ""
+    val filterQuery: String = "",
+    val searchScope: String = "ALL" // "ALL", "ARTWORKS", "ARTISTS"
 )
 
 /**
@@ -55,6 +58,14 @@ class SettingsManager(context: Context) {
     var rijksmuseumEnabled: Boolean
         get() = prefs.getBoolean(KEY_RIJKSMUSEUM, true)
         set(value) = prefs.edit().putBoolean(KEY_RIJKSMUSEUM, value).apply()
+
+    var nationalGalleryLondonEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NATIONAL_GALLERY_LONDON, true)
+        set(value) = prefs.edit().putBoolean(KEY_NATIONAL_GALLERY_LONDON, value).apply()
+
+    var nationalGalleryWashingtonEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NATIONAL_GALLERY_WASHINGTON, true)
+        set(value) = prefs.edit().putBoolean(KEY_NATIONAL_GALLERY_WASHINGTON, value).apply()
 
     var favoritesOnlyEnabled: Boolean
         get() = prefs.getBoolean(KEY_FAVORITES_ONLY, false)
@@ -89,6 +100,10 @@ class SettingsManager(context: Context) {
     var filterQuery: String
         get() = prefs.getString(KEY_FILTER_QUERY, "") ?: ""
         set(value) = prefs.edit().putString(KEY_FILTER_QUERY, value).apply()
+
+    var searchScope: String
+        get() = prefs.getString(KEY_SEARCH_SCOPE, "ALL") ?: "ALL"
+        set(value) = prefs.edit().putString(KEY_SEARCH_SCOPE, value).apply()
 
     fun getFavorites(): List<Painting> {
         val jsonStr = prefs.getString(KEY_FAVORITES, "[]") ?: "[]"
@@ -176,6 +191,8 @@ class SettingsManager(context: Context) {
             louvreEnabled = louvreEnabled,
             orsayEnabled = orsayEnabled,
             rijksmuseumEnabled = rijksmuseumEnabled,
+            nationalGalleryLondonEnabled = nationalGalleryLondonEnabled,
+            nationalGalleryWashingtonEnabled = nationalGalleryWashingtonEnabled,
             favoritesOnlyEnabled = favoritesOnlyEnabled,
             intervalSeconds = intervalSeconds,
             captionMode = captionMode,
@@ -183,7 +200,8 @@ class SettingsManager(context: Context) {
             kenBurnsEnabled = kenBurnsEnabled,
             parallaxEnabled = parallaxEnabled,
             filterCategory = filterCategory,
-            filterQuery = filterQuery
+            filterQuery = filterQuery,
+            searchScope = searchScope
         )
     }
 
@@ -194,6 +212,8 @@ class SettingsManager(context: Context) {
         private const val KEY_LOUVRE = "louvre_enabled"
         private const val KEY_ORSAY = "orsay_enabled"
         private const val KEY_RIJKSMUSEUM = "rijksmuseum_enabled"
+        private const val KEY_NATIONAL_GALLERY_LONDON = "national_gallery_london_enabled"
+        private const val KEY_NATIONAL_GALLERY_WASHINGTON = "national_gallery_washington_enabled"
         private const val KEY_FAVORITES_ONLY = "favorites_only_enabled"
         private const val KEY_FAVORITES = "favorites_json"
         private const val KEY_INTERVAL = "interval_seconds"
@@ -202,5 +222,6 @@ class SettingsManager(context: Context) {
         private const val KEY_PARALLAX = "parallax_enabled"
         private const val KEY_FILTER_CATEGORY = "filter_category"
         private const val KEY_FILTER_QUERY = "filter_query"
+        private const val KEY_SEARCH_SCOPE = "search_scope"
     }
 }
