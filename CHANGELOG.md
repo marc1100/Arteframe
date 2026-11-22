@@ -2,6 +2,12 @@
 
 All notable changes to **Arteframe** will be documented in this file.
 
+## [1.3.7] - 2026-11-22
+
+### Added
+- **Custom Keyword Search Form & Scope Selector**: Integrated a free text search input on the Settings screen allowing users to type any word, artist, or subject (e.g. `"coffee"`, `"sunset"`, `"Venice"`). Features a 3-way Scope Selector (`🔍 All Fields`, `🖼️ Titles & Subjects Only`, `🎨 Artist Names Only`).
+- **UK & US National Galleries Integration**: Expanded the active museum network to 8 world-class institutions by integrating **The National Gallery, London** (`Category:Paintings_in_the_National_Gallery,_London`) and **National Gallery of Art, Washington, D.C.** (`Category:Paintings_in_the_National_Gallery_of_Art_(Washington,_D.C.)`).
+
 ## [1.3.6] - 2026-11-18
 
 ### Added
@@ -44,7 +50,7 @@ All notable changes to **Arteframe** will be documented in this file.
 ### Added
 - **Pause & Resume Controls**: Added TV D-pad controls for pausing and resuming slideshows (`DPAD_DOWN` to focus bottom-right pause badge, `DPAD_CENTER / ENTER` or `Media Play-Pause` to toggle).
 - **Manual Slide Navigation**: Added D-pad Left (`DPAD_LEFT`) to view previous artwork history and D-pad Right (`DPAD_RIGHT`) to skip to the next artwork immediately.
-- **Favorites Collection (Bookmarks)**: Star icon in top-right corner (`DPAD_UP` to focus, `DPAD_CENTER` to toggle yellow star `★`). Persistent favorites storage in SharedPreferences and new `"⭐ Play Favorites Only"` mode in Settings.
+- **Favorites Collection (Bookmarks)**: Star icon in top-right corner (`DPAD_UP` to focus, `OK / ENTER` to add/remove yellow star `★`). Persistent favorites storage in SharedPreferences and new `"⭐ Play Favorites Only"` mode in Settings.
 - **Auto-Hide UI Overlays**: Controls (Pause badge & Star icon) automatically fade out after 3 seconds of remote inactivity.
 - **Auto-Hide Captions**: Artwork captions automatically fade out after 5 seconds for full-screen clean viewing; configurable in Settings (`Auto-hide after 5 sec`, `Show always`, `Disabled`).
 
