@@ -51,11 +51,15 @@ class ArtworkRepository(
                         Log.d("Arteframe", "${source.name} returned ${rawBatch.size} raw items.")
 
                         val batch = rawBatch.filter { painting ->
-                            if (settings.filterCategory == "Artists") {
-                                painting.artist.normalizeArtistName()
-                                    .contains(settings.filterQuery.normalizeArtistName(), ignoreCase = true)
-                            } else {
-                                true
+                            when {
+                                settings.filterCategory == "Artists" || (settings.filterCategory == "Search" && settings.searchScope == "ARTISTS") -> {
+                                    painting.artist.normalizeArtistName()
+                                        .contains(settings.filterQuery.normalizeArtistName(), ignoreCase = true)
+                                }
+                                settings.filterCategory == "Search" && settings.searchScope == "ARTWORKS" -> {
+                                    painting.title.contains(settings.filterQuery, ignoreCase = true)
+                                }
+                                else -> true
                             }
                         }
 

@@ -25,7 +25,8 @@ data class AppSettings(
     val kenBurnsEnabled: Boolean = true,
     val parallaxEnabled: Boolean = true,
     val filterCategory: String = "ALL",
-    val filterQuery: String = ""
+    val filterQuery: String = "",
+    val searchScope: String = "ALL" // "ALL", "ARTWORKS", "ARTISTS"
 )
 
 /**
@@ -99,6 +100,10 @@ class SettingsManager(context: Context) {
     var filterQuery: String
         get() = prefs.getString(KEY_FILTER_QUERY, "") ?: ""
         set(value) = prefs.edit().putString(KEY_FILTER_QUERY, value).apply()
+
+    var searchScope: String
+        get() = prefs.getString(KEY_SEARCH_SCOPE, "ALL") ?: "ALL"
+        set(value) = prefs.edit().putString(KEY_SEARCH_SCOPE, value).apply()
 
     fun getFavorites(): List<Painting> {
         val jsonStr = prefs.getString(KEY_FAVORITES, "[]") ?: "[]"
@@ -195,7 +200,8 @@ class SettingsManager(context: Context) {
             kenBurnsEnabled = kenBurnsEnabled,
             parallaxEnabled = parallaxEnabled,
             filterCategory = filterCategory,
-            filterQuery = filterQuery
+            filterQuery = filterQuery,
+            searchScope = searchScope
         )
     }
 
@@ -216,5 +222,6 @@ class SettingsManager(context: Context) {
         private const val KEY_PARALLAX = "parallax_enabled"
         private const val KEY_FILTER_CATEGORY = "filter_category"
         private const val KEY_FILTER_QUERY = "filter_query"
+        private const val KEY_SEARCH_SCOPE = "search_scope"
     }
 }
