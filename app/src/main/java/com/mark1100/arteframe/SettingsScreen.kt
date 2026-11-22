@@ -21,8 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -153,25 +151,6 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Custom Keyword Search Section
-        CustomSearchSection(
-            settingsManager = settingsManager,
-            currentFilterQuery = currentFilterQuery,
-            filterCategory = settingsManager.filterCategory,
-            onSearchQuerySubmitted = { query ->
-                currentFilterQuery = query
-                settingsManager.filterCategory = "Search"
-                settingsManager.filterQuery = query
-            },
-            onClearSearch = {
-                currentFilterQuery = ""
-                settingsManager.filterCategory = "ALL"
-                settingsManager.filterQuery = ""
-            }
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
         // Styles & Movements Catalog Selector
         StyleCatalogSection(
             settingsManager = settingsManager,
@@ -267,152 +246,6 @@ fun SettingsScreen(
             fontSize = 14.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
-    }
-}
-
-@Composable
-private fun CustomSearchSection(
-    settingsManager: SettingsManager,
-    currentFilterQuery: String,
-    filterCategory: String,
-    onSearchQuerySubmitted: (String) -> Unit,
-    onClearSearch: () -> Unit
-) {
-    var searchText by remember(currentFilterQuery, filterCategory) {
-        mutableStateOf(if (filterCategory == "Search") currentFilterQuery else "")
-    }
-    var searchScope by remember { mutableStateOf(settingsManager.searchScope) }
-    var isCardFocused by remember { mutableStateOf(false) }
-
-    val scopeOptions = listOf(
-        "ALL" to "🔍 All Fields",
-        "ARTWORKS" to "🖼️ Titles & Subjects Only",
-        "ARTISTS" to "🎨 Artist Names Only"
-    )
-
-    Text(
-        text = "Custom Keyword Search",
-        color = Color(0xFFE0E0E0),
-        fontSize = 22.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(bottom = 4.dp)
-    )
-    Text(
-        text = "Type any word, artist, subject, or description (e.g. \"coffee\", \"sunset\", \"Venice\", \"winter\")",
-        color = Color(0xFFAAAAAA),
-        fontSize = 14.sp,
-        modifier = Modifier.padding(bottom = 12.dp)
-    )
-
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (filterCategory == "Search" && currentFilterQuery.isNotBlank()) Color(0xFF1565C0) else Color(0xFF2A2A2A)
-        ),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .onFocusChanged { isCardFocused = it.isFocused }
-            .border(
-                width = if (isCardFocused) 3.dp else 0.dp,
-                color = if (isCardFocused) Color.White else Color.Transparent,
-                shape = RoundedCornerShape(12.dp)
-            )
-            .padding(16.dp)
-    ) {
-        Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "🔍",
-                    fontSize = 22.sp,
-                    modifier = Modifier.padding(end = 12.dp)
-                )
-
-                OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { newText ->
-                        searchText = newText
-                        if (newText.isNotBlank()) {
-                            onSearchQuerySubmitted(newText)
-                        } else {
-                            onClearSearch()
-                        }
-                    },
-                    placeholder = {
-                        Text("Search anything... (e.g. coffee, sunset, Venice)", color = Color(0xFF888888), fontSize = 16.sp)
-                    },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color(0xFF42A5F5),
-                        unfocusedBorderColor = Color(0xFF555555),
-                        focusedContainerColor = Color(0xFF1E1E1E),
-                        unfocusedContainerColor = Color(0xFF1E1E1E)
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.weight(1f)
-                )
-
-                if (searchText.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Button(
-                        onClick = {
-                            searchText = ""
-                            onClearSearch()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Clear", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Search Scope Selector Buttons
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                scopeOptions.forEach { (scopeKey, label) ->
-                    val isSelected = searchScope == scopeKey
-                    var isOptionFocused by remember { mutableStateOf(false) }
-
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) Color(0xFF388E3C) else Color(0xFF1E1E1E)
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .onFocusChanged { isOptionFocused = it.isFocused }
-                            .border(
-                                width = if (isOptionFocused) 2.dp else 0.dp,
-                                color = if (isOptionFocused) Color.White else Color.Transparent,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .clickable {
-                                searchScope = scopeKey
-                                settingsManager.searchScope = scopeKey
-                                if (searchText.isNotBlank()) {
-                                    onSearchQuerySubmitted(searchText)
-                                }
-                            }
-                    ) {
-                        Text(
-                            text = label,
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
