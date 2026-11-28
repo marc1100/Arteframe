@@ -63,7 +63,3 @@ All artworks are sourced directly from official museum open-access feeds under C
    ```
 
 ---
-
-## 📄 License
-
-Distributed under the MIT License. See `LICENSE` for more information.
