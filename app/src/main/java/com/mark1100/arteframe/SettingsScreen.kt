@@ -281,7 +281,7 @@ fun SettingsScreen(
 
         // Footer Text (Dynamic version string)
         Text(
-            text = "Arteframe v$currentVersionName (build 058) • © mark1100",
+            text = "Arteframe v$currentVersionName (build 059) • © mark1100",
             color = Color(0xFF666666),
             fontSize = 14.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally)
