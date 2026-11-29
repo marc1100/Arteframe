@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check tag matches versionName
         run: |
@@ -26,13 +26,13 @@ jobs:
           fi
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Grant Execute Permission for Gradlew
         run: chmod +x gradlew
@@ -101,7 +101,7 @@ jobs:
           sha256sum "Arteframe_${{ github.ref_name }}.apk" > "Arteframe_${{ github.ref_name }}.apk.sha256"
 
       - name: Create GitHub Release & Upload Assets
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             Arteframe_${{ github.ref_name }}.apk
