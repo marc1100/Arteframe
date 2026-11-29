@@ -31,20 +31,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     settingsManager: SettingsManager,
     onStartSlideshow: () -> Unit
 ) {
+    val context = LocalContext.current
+    val currentVersionName = remember {
+        try {
+            val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            pInfo.versionName ?: "1.3.7"
+        } catch (_: Exception) {
+            "1.3.7"
+        }
+    }
+
     var clevelandEnabled by remember { mutableStateOf(settingsManager.clevelandEnabled) }
     var metEnabled by remember { mutableStateOf(settingsManager.metEnabled) }
     var chicagoEnabled by remember { mutableStateOf(settingsManager.chicagoEnabled) }
@@ -258,15 +272,263 @@ fun SettingsScreen(
         // Start Arteframe Action Button
         StartSlideshowButton(onStartSlideshow = onStartSlideshow)
 
+        Spacer(modifier = Modifier.height(36.dp))
+
+        // Application Updates Section (Placed below Start Arteframe button)
+        UpdatesSection(currentVersionName = currentVersionName)
+
         Spacer(modifier = Modifier.height(32.dp))
 
-        // Footer Text
+        // Footer Text (Dynamic version string)
         Text(
-            text = "Arteframe v1.3.7 (build 058) • © mark1100",
+            text = "Arteframe v$currentVersionName (build 058) • © mark1100",
             color = Color(0xFF666666),
             fontSize = 14.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
+    }
+}
+
+@Composable
+private fun UpdatesSection(currentVersionName: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val updateManager = remember { AppUpdateManager() }
+
+    var checkState by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    var isChecking by remember { mutableStateOf(false) }
+
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+    var downloadProgress by remember { mutableIntStateOf(-1) }
+    var downloadStatusText by remember { mutableStateOf<String?>(null) }
+    var showReleaseUrlText by remember { mutableStateOf<String?>(null) }
+
+    var btnCheckFocused by remember { mutableStateOf(false) }
+    var btnDownloadFocused by remember { mutableStateOf(false) }
+    var btnShowUrlFocused by remember { mutableStateOf(false) }
+
+    Text(
+        text = "Application Updates",
+        color = Color(0xFFCCCCCC),
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(bottom = 2.dp)
+    )
+    Text(
+        text = "Check GitHub Releases for application updates",
+        color = Color(0xFF888888),
+        fontSize = 13.sp,
+        modifier = Modifier.padding(bottom = 8.dp)
+    )
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E)),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Color(0xFF333333), RoundedCornerShape(10.dp))
+            .padding(bottom = 8.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Current Version: $currentVersionName",
+                color = Color(0xFFDDDDDD),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Button(
+                onClick = {
+                    if (!isChecking) {
+                        isChecking = true
+                        downloadStatusText = null
+                        showReleaseUrlText = null
+                        downloadProgress = -1
+                        scope.launch {
+                            checkState = updateManager.checkLatestRelease(currentVersionName)
+                            isChecking = false
+                        }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .onFocusChanged { btnCheckFocused = it.isFocused }
+                    .border(
+                        width = if (btnCheckFocused) 2.dp else 0.dp,
+                        color = if (btnCheckFocused) Color.White else Color.Transparent,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+            ) {
+                Text(
+                    text = if (isChecking) "Checking..." else "Check for updates",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            }
+
+            checkState?.let { result ->
+                Spacer(modifier = Modifier.height(10.dp))
+                when (result) {
+                    is UpdateCheckResult.UpToDate -> {
+                        Text(
+                            text = "App is up to date (v${result.currentVersion})",
+                            color = Color(0xFF81C784),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    is UpdateCheckResult.Error -> {
+                        Text(
+                            text = "Status: ${result.message}",
+                            color = Color(0xFFE57373),
+                            fontSize = 13.sp
+                        )
+                    }
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        val info = result.info
+                        Text(
+                            text = "New Version Available: v${info.versionName}",
+                            color = Color(0xFFFFD54F),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        if (info.body.isNotBlank()) {
+                            val cleanNotes = remember(info.body) {
+                                info.body.replace(Regex("""<[^>]*>"""), "")
+                                    .replace(Regex("""[#*`\-_]"""), "")
+                                    .trim()
+                                    .take(200)
+                            }
+                            Text(
+                                text = "Release Notes: $cleanNotes",
+                                color = Color(0xFFBBBBBB),
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (downloadProgress < 0) {
+                                Button(
+                                    onClick = {
+                                        downloadStatusText = "Starting download..."
+                                        downloadProgress = 0
+                                        downloadJob = scope.launch {
+                                            when (val dl = updateManager.downloadUpdate(context, info) { pct -> downloadProgress = pct }) {
+                                                is UpdateDownloadResult.Success -> {
+                                                    downloadProgress = -1
+                                                    downloadStatusText = "Download complete. Launching installer..."
+                                                    when (val inst = updateManager.installUpdate(context, dl.apkFile)) {
+                                                        is UpdateInstallResult.Launched -> {
+                                                            downloadStatusText = "Installer launched. Confirm installation in system window."
+                                                        }
+                                                        is UpdateInstallResult.NeedsPermission -> {
+                                                            downloadStatusText = "Permission required: Please enable 'Install unknown apps' for Arteframe in system settings, then return here."
+                                                        }
+                                                        is UpdateInstallResult.ManualInstructions -> {
+                                                            downloadStatusText = "Please enable 'Install unknown apps' for Arteframe manually in Android Settings -> Apps -> Special app access, or install via ADB."
+                                                        }
+                                                        is UpdateInstallResult.Error -> {
+                                                            downloadStatusText = "Install failed: ${inst.message}"
+                                                        }
+                                                    }
+                                                }
+                                                is UpdateDownloadResult.ChecksumNotPublished -> {
+                                                    downloadProgress = -1
+                                                    downloadStatusText = "checksum not published: Automatic installation is disabled for security. View release on GitHub:"
+                                                    showReleaseUrlText = dl.htmlUrl
+                                                }
+                                                is UpdateDownloadResult.Error -> {
+                                                    downloadProgress = -1
+                                                    downloadStatusText = "Error: ${dl.message}"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF388E3C)),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .onFocusChanged { btnDownloadFocused = it.isFocused }
+                                        .border(
+                                            width = if (btnDownloadFocused) 2.dp else 0.dp,
+                                            color = if (btnDownloadFocused) Color.White else Color.Transparent,
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                ) {
+                                    Text("Download and install", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            } else {
+                                Button(
+                                    onClick = {
+                                        downloadJob?.cancel()
+                                        downloadJob = null
+                                        downloadProgress = -1
+                                        downloadStatusText = "Download cancelled."
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Cancel", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            }
+
+                            Button(
+                                onClick = {
+                                    showReleaseUrlText = info.htmlUrl
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF424242)),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .onFocusChanged { btnShowUrlFocused = it.isFocused }
+                                    .border(
+                                        width = if (btnShowUrlFocused) 2.dp else 0.dp,
+                                        color = if (btnShowUrlFocused) Color.White else Color.Transparent,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                            ) {
+                                Text("Show release page address", color = Color.White, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (downloadProgress >= 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Downloading: $downloadProgress%",
+                    color = Color(0xFF64B5F6),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            downloadStatusText?.let { status ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = status,
+                    color = Color.White,
+                    fontSize = 13.sp
+                )
+            }
+
+            showReleaseUrlText?.let { url ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Release Page URL: $url",
+                    color = Color(0xFF81D4FA),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
     }
 }
 
