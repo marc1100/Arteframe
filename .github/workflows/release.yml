@@ -96,10 +96,16 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk "Arteframe_${{ github.ref_name }}.apk"
 
-      - name: Create GitHub Release & Upload APK
+      - name: Generate SHA-256 Checksum File
+        run: |
+          sha256sum "Arteframe_${{ github.ref_name }}.apk" > "Arteframe_${{ github.ref_name }}.apk.sha256"
+
+      - name: Create GitHub Release & Upload Assets
         uses: softprops/action-gh-release@v2
         with:
-          files: "Arteframe_${{ github.ref_name }}.apk"
+          files: |
+            Arteframe_${{ github.ref_name }}.apk
+            Arteframe_${{ github.ref_name }}.apk.sha256
           name: "Arteframe ${{ github.ref_name }}"
           generate_release_notes: true
         env:
