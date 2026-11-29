@@ -62,6 +62,7 @@ fun isAllowedDownloadUrl(url: String?): Boolean {
     val trimmed = url.trim()
     val allowedPrefix = "https://github.com/marc1100/Arteframe/releases/download/"
     val isGitHubCdn = trimmed.startsWith("https://objects.githubusercontent.com/") ||
+            trimmed.startsWith("https://release-assets.githubusercontent.com/") ||
             trimmed.startsWith("https://release-assets.github.com/")
     return trimmed.startsWith(allowedPrefix) || isGitHubCdn
 }

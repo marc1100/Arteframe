@@ -82,6 +82,7 @@ class UpdateUtilsTest {
     fun testAllowedDownloadUrls() {
         assertTrue(isAllowedDownloadUrl("https://github.com/marc1100/Arteframe/releases/download/v1.3.8/Arteframe_v1.3.8.apk"))
         assertTrue(isAllowedDownloadUrl("https://objects.githubusercontent.com/github-production-release-asset-234234/file.apk"))
+        assertTrue(isAllowedDownloadUrl("https://release-assets.githubusercontent.com/github-production-release-asset/file.apk"))
         assertTrue(isAllowedDownloadUrl("https://release-assets.github.com/github-production-release-asset/file.apk"))
 
         // Rejections
