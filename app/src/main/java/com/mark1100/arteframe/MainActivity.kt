@@ -60,6 +60,10 @@ class MainActivity : ComponentActivity() {
 
         val settingsManager = SettingsManager(this)
 
+        // Schedule (or cancel) the daily background update check at app start.
+        // Network request happens only inside the WorkManager job itself.
+        UpdateCheckScheduler.apply(this, settingsManager.dailyUpdateCheckEnabled)
+
         setContent {
             var isLoading by remember { mutableStateOf(true) }
             var isSlideshowMode by remember { mutableStateOf(false) }
@@ -101,7 +105,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Slideshow(settingsManager: SettingsManager) {
+fun Slideshow(
+    settingsManager: SettingsManager,
+    showUpdateBadgeOption: Boolean = false
+) {
     val settings = remember { settingsManager.getSettings() }
     val context = LocalContext.current
     val repository = remember(settings) { ArtworkRepository(context, settings) }
@@ -119,6 +126,25 @@ fun Slideshow(settingsManager: SettingsManager) {
     // Caption Auto-hide State
     var captionVisibleKey by remember(current) { mutableLongStateOf(System.currentTimeMillis()) }
     var isCaptionVisible by remember { mutableStateOf(settings.captionMode != "OFF") }
+
+    // DreamService-only update badge state (never shown in MainActivity slideshow;
+    // the top-right corner there is reserved for the Favorites star).
+    val showUpdateBadge = remember(showUpdateBadgeOption, context) {
+        if (!showUpdateBadgeOption) {
+            false
+        } else {
+            val currentVersion = try {
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+            } catch (e: Exception) {
+                ""
+            }
+            shouldShowUpdateIcon(
+                showIconSetting = settings.showUpdateIconEnabled,
+                latestVersion = LastKnownReleaseStore(context).load()?.latestVersion,
+                currentVersion = currentVersion
+            )
+        }
+    }
 
     // History and Manual Navigation State
     val history = remember { mutableStateListOf<Painting>() }
@@ -302,6 +328,16 @@ fun Slideshow(settingsManager: SettingsManager) {
                         visible = isCaptionVisible,
                         modifier = Modifier.align(Alignment.BottomStart)
                     )
+
+                    // Screensaver-only informational badge (auto-hides with the caption timing).
+                    if (showUpdateBadge) {
+                        val badgeVisible = isCaptionVisible
+                        UpdateAvailableBadge(
+                            visible = badgeVisible,
+                            newVersion = LastKnownReleaseStore(context).load()?.latestVersion ?: "",
+                            modifier = Modifier.align(Alignment.TopEnd)
+                        )
+                    }
                 }
             }
         }
