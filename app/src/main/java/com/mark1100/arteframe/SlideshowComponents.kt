@@ -131,6 +131,74 @@ fun ArtworkCaptionOverlay(
 }
 
 /**
+ * Constants for the DreamService update badge (burn-in protection & timing).
+ */
+object UpdateBadgePolicy {
+    const val AUTO_HIDE_SECONDS: Long = 8
+    const val FADE_MILLIS: Int = 400
+
+    /** Show the badge on every slide by default; change to 3 to show it on every 3rd slide. */
+    const val SHOW_EVERY_N_SLIDES: Int = 1
+}
+
+/**
+ * Informational update badge for the DreamService screensaver ONLY.
+ * Small translucent arrow-in-circle in the top-right corner with a two-line hint.
+ * Non-focusable and non-clickable: the screensaver closes on any remote button.
+ * Fades in with the caption and auto-hides after UpdateBadgePolicy.AUTO_HIDE_SECONDS.
+ */
+@Composable
+fun UpdateAvailableBadge(
+    visible: Boolean,
+    newVersion: String,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(UpdateBadgePolicy.FADE_MILLIS)),
+        exit = fadeOut(tween(UpdateBadgePolicy.FADE_MILLIS)),
+        modifier = modifier
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(top = 24.dp, end = 36.dp)
+                .background(Color(0x99121212), RoundedCornerShape(14.dp))
+                .border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .background(Color(0xCC1565C0), RoundedCornerShape(50))
+                    .padding(5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "⬇",
+                    fontSize = 16.sp,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = "Update $newVersion available",
+                    fontSize = 15.sp,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Open Arteframe > Settings > Updates",
+                    fontSize = 12.sp,
+                    color = Color(0xFFCCCCCC)
+                )
+            }
+        }
+    }
+}
+
+/**
  * Top-right corner Favorites star icon button with focus highlight.
  */
 @Composable

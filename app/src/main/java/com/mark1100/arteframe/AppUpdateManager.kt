@@ -9,7 +9,6 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -17,21 +16,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Information model for a GitHub Release asset & metadata.
- */
-data class ReleaseInfo(
-    val tagName: String,
-    val versionName: String,
-    val name: String,
-    val body: String,
-    val htmlUrl: String,
-    val apkDownloadUrl: String?,
-    val apkSize: Long?,
-    val checksumDownloadUrl: String?
-)
-
-/**
- * Result state of checking for updates.
+ * Result state of checking for updates (manual flow, Stage A UI contract).
  */
 sealed class UpdateCheckResult {
     data class UpToDate(val currentVersion: String) : UpdateCheckResult()
@@ -58,94 +43,50 @@ sealed class UpdateInstallResult {
     data class Error(val message: String) : UpdateInstallResult()
 }
 
+/**
+ * Manual update manager used by the Settings "Check for updates" button.
+ * Delegates the GitHub request to the shared UpdateChecker so the background job
+ * and the button use one implementation. The UI contract of Stage A is unchanged.
+ */
 class AppUpdateManager {
 
-    /**
-     * Checks GitHub Releases API for the latest release without background timers or tokens.
-     */
-    suspend fun checkLatestRelease(currentVersionName: String): UpdateCheckResult = withContext(Dispatchers.IO) {
-        val currentVer = SemanticVersion.parse(currentVersionName)
-            ?: return@withContext UpdateCheckResult.Error("Current app version '$currentVersionName' is invalid.")
+    private val checker = UpdateChecker()
+    private lateinit var store: LastKnownReleaseStore
 
-        val apiUrl = "https://api.github.com/repos/marc1100/Arteframe/releases/latest"
-        val conn = try {
-            val url = URL(apiUrl)
-            (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15000
-                readTimeout = 15000
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "Arteframe/$currentVersionName")
+    suspend fun checkLatestRelease(context: Context, currentVersionName: String): UpdateCheckResult {
+        store = LastKnownReleaseStore(context)
+        return when (val outcome = checker.checkLatestRelease(currentVersionName)) {
+            is ReleaseCheckOutcome.Available -> {
+                store.save(outcome, System.currentTimeMillis())
+                UpdateCheckResult.UpdateAvailable(outcome.release)
             }
-        } catch (e: Exception) {
-            return@withContext UpdateCheckResult.Error("Network connection failed: ${e.message}")
+            is ReleaseCheckOutcome.UpToDate -> {
+                store.save(outcome, System.currentTimeMillis())
+                UpdateCheckResult.UpToDate(outcome.currentVersion)
+            }
+            is ReleaseCheckOutcome.Failure ->
+                UpdateCheckResult.Error(outcome.message)
         }
+    }
 
+    /**
+     * Reads the persisted latest release info and computes "update available" fresh
+     * against the current app version. Returns null when nothing is known yet.
+     */
+    fun lastKnownRelease(context: Context): LastKnownRelease? {
+        return LastKnownReleaseStore(context).load()
+    }
+
+    /**
+     * Clears old downloaded update APKs from the cache directory.
+     */
+    fun clearUpdatesDir(updatesDir: File) {
         try {
-            val responseCode = conn.responseCode
-            if (responseCode == 404) {
-                return@withContext UpdateCheckResult.Error("No releases found on GitHub.")
-            }
-            if (responseCode == 403 || responseCode == 429) {
-                return@withContext UpdateCheckResult.Error("GitHub API rate limit exceeded (HTTP $responseCode). Please try again later.")
-            }
-            if (responseCode != 200) {
-                return@withContext UpdateCheckResult.Error("GitHub API returned error (HTTP $responseCode).")
-            }
-
-            val jsonText = conn.inputStream.bufferedReader().readText()
-            val root = JSONObject(jsonText)
-
-            val tagName = root.optString("tag_name", "").trim()
-            val remoteVer = SemanticVersion.parse(tagName)
-                ?: return@withContext UpdateCheckResult.UpToDate(currentVersionName)
-
-            val name = root.optString("name", tagName)
-            val body = root.optString("body", "")
-            val htmlUrl = root.optString("html_url", "https://github.com/marc1100/Arteframe/releases")
-
-            var apkDownloadUrl: String? = null
-            var apkSize: Long? = null
-            var checksumDownloadUrl: String? = null
-
-            val expectedApkName = "Arteframe_$tagName.apk"
-            val expectedSha256Name = "$expectedApkName.sha256"
-
-            val assetsArr = root.optJSONArray("assets")
-            if (assetsArr != null) {
-                for (i in 0 until assetsArr.length()) {
-                    val asset = assetsArr.getJSONObject(i)
-                    val assetName = asset.optString("name", "")
-                    val downloadUrl = asset.optString("browser_download_url", "")
-                    val size = asset.optLong("size", 0L)
-
-                    if (assetName.equals(expectedApkName, ignoreCase = true)) {
-                        apkDownloadUrl = downloadUrl
-                        apkSize = if (size > 0) size else null
-                    } else if (assetName.equals(expectedSha256Name, ignoreCase = true)) {
-                        checksumDownloadUrl = downloadUrl
-                    }
-                }
-            }
-
-            if (remoteVer > currentVer) {
-                val releaseInfo = ReleaseInfo(
-                    tagName = tagName,
-                    versionName = remoteVer.toString(),
-                    name = name,
-                    body = body,
-                    htmlUrl = htmlUrl,
-                    apkDownloadUrl = apkDownloadUrl,
-                    apkSize = apkSize,
-                    checksumDownloadUrl = checksumDownloadUrl
-                )
-                UpdateCheckResult.UpdateAvailable(releaseInfo)
-            } else {
-                UpdateCheckResult.UpToDate(currentVersionName)
+            if (updatesDir.exists()) {
+                updatesDir.listFiles()?.forEach { it.delete() }
             }
         } catch (e: Exception) {
-            UpdateCheckResult.Error("Failed to parse update information: ${e.message}")
-        } finally {
-            conn.disconnect()
+            // Ignore cache cleanup errors
         }
     }
 
@@ -201,19 +142,6 @@ class AppUpdateManager {
         } catch (e: Exception) {
             clearUpdatesDir(updatesDir)
             UpdateDownloadResult.Error("Download failed: ${e.message}")
-        }
-    }
-
-    /**
-     * Clears old downloaded update APKs from the cache directory.
-     */
-    fun clearUpdatesDir(updatesDir: File) {
-        try {
-            if (updatesDir.exists()) {
-                updatesDir.listFiles()?.forEach { it.delete() }
-            }
-        } catch (e: Exception) {
-            // Ignore cache cleanup errors
         }
     }
 

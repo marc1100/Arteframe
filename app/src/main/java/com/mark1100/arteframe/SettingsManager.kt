@@ -26,7 +26,9 @@ data class AppSettings(
     val parallaxEnabled: Boolean = true,
     val filterCategory: String = "ALL",
     val filterQuery: String = "",
-    val searchScope: String = "ALL" // "ALL", "ARTWORKS", "ARTISTS"
+    val searchScope: String = "ALL", // "ALL", "ARTWORKS", "ARTISTS"
+    val dailyUpdateCheckEnabled: Boolean = true,
+    val showUpdateIconEnabled: Boolean = true
 )
 
 /**
@@ -104,6 +106,14 @@ class SettingsManager(context: Context) {
     var searchScope: String
         get() = prefs.getString(KEY_SEARCH_SCOPE, "ALL") ?: "ALL"
         set(value) = prefs.edit().putString(KEY_SEARCH_SCOPE, value).apply()
+
+    var dailyUpdateCheckEnabled: Boolean
+        get() = prefs.getBoolean(KEY_DAILY_UPDATE_CHECK, true)
+        set(value) = prefs.edit().putBoolean(KEY_DAILY_UPDATE_CHECK, value).apply()
+
+    var showUpdateIconEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_UPDATE_ICON, true)
+        set(value) = prefs.edit().putBoolean(KEY_SHOW_UPDATE_ICON, value).apply()
 
     fun getFavorites(): List<Painting> {
         val jsonStr = prefs.getString(KEY_FAVORITES, "[]") ?: "[]"
@@ -223,5 +233,7 @@ class SettingsManager(context: Context) {
         private const val KEY_FILTER_CATEGORY = "filter_category"
         private const val KEY_FILTER_QUERY = "filter_query"
         private const val KEY_SEARCH_SCOPE = "search_scope"
+        private const val KEY_DAILY_UPDATE_CHECK = "daily_update_check_enabled"
+        private const val KEY_SHOW_UPDATE_ICON = "show_update_icon_enabled"
     }
 }

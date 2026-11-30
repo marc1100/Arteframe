@@ -275,7 +275,10 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(36.dp))
 
         // Application Updates Section (Placed below Start Arteframe button)
-        UpdatesSection(currentVersionName = currentVersionName)
+        UpdatesSection(
+            settingsManager = settingsManager,
+            currentVersionName = currentVersionName
+        )
 
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -290,12 +293,37 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun UpdatesSection(currentVersionName: String) {
+private fun UpdatesSection(
+    settingsManager: SettingsManager,
+    currentVersionName: String
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val updateManager = remember { AppUpdateManager() }
 
-    var checkState by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    // Saved release info from earlier checks (manual or background):
+    // shown immediately on section open, without any new network request.
+    val lastKnown = remember { updateManager.lastKnownRelease(context) }
+    var checkState by remember {
+        mutableStateOf<UpdateCheckResult?>(
+            if (lastKnown != null && isUpdateAvailable(lastKnown.latestVersion, currentVersionName)) {
+                UpdateCheckResult.UpdateAvailable(
+                    ReleaseInfo(
+                        tagName = lastKnown.tagName.ifBlank { "v${lastKnown.latestVersion}" },
+                        versionName = lastKnown.latestVersion,
+                        name = lastKnown.tagName,
+                        body = lastKnown.notes,
+                        htmlUrl = lastKnown.htmlUrl.ifBlank { "https://github.com/marc1100/Arteframe/releases" },
+                        apkDownloadUrl = lastKnown.apkDownloadUrl,
+                        apkSize = lastKnown.apkSize,
+                        checksumDownloadUrl = lastKnown.checksumDownloadUrl
+                    )
+                )
+            } else {
+                null
+            }
+        )
+    }
     var isChecking by remember { mutableStateOf(false) }
 
     var downloadJob by remember { mutableStateOf<Job?>(null) }
@@ -306,6 +334,19 @@ private fun UpdatesSection(currentVersionName: String) {
     var btnCheckFocused by remember { mutableStateOf(false) }
     var btnDownloadFocused by remember { mutableStateOf(false) }
     var btnShowUrlFocused by remember { mutableStateOf(false) }
+
+    var dailyCheckEnabled by remember { mutableStateOf(settingsManager.dailyUpdateCheckEnabled) }
+    var showIconEnabled by remember { mutableStateOf(settingsManager.showUpdateIconEnabled) }
+
+    // Time of the last check for NEW versions (from saved data or the just-finished manual check).
+    var lastCheckedAtMillis by remember { mutableStateOf(lastKnown?.checkedAtMillis ?: 0L) }
+    val lastCheckedText = remember(lastCheckedAtMillis) {
+        if (lastCheckedAtMillis <= 0L) "Last checked: never" else {
+            val dt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+            dt.timeZone = java.util.TimeZone.getDefault()
+            "Last checked: " + dt.format(java.util.Date(lastCheckedAtMillis))
+        }
+    }
 
     Text(
         text = "Application Updates",
@@ -339,6 +380,33 @@ private fun UpdatesSection(currentVersionName: String) {
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Daily update check toggle
+            SettingSwitchRow(
+                title = "Daily update check",
+                subtitle = "Checks GitHub once a day in the background. Can be turned off. No notifications.",
+                checked = dailyCheckEnabled,
+                onCheckedChange = { checked ->
+                    dailyCheckEnabled = checked
+                    settingsManager.dailyUpdateCheckEnabled = checked
+                    UpdateCheckScheduler.apply(context, checked)
+                }
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Screensaver icon toggle
+            SettingSwitchRow(
+                title = "Show update icon in screensaver",
+                subtitle = "Small informational badge in the screensaver when a new version is available. Installation is done in Arteframe menu.",
+                checked = showIconEnabled,
+                onCheckedChange = { checked ->
+                    showIconEnabled = checked
+                    settingsManager.showUpdateIconEnabled = checked
+                }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             Button(
                 onClick = {
                     if (!isChecking) {
@@ -347,7 +415,8 @@ private fun UpdatesSection(currentVersionName: String) {
                         showReleaseUrlText = null
                         downloadProgress = -1
                         scope.launch {
-                            checkState = updateManager.checkLatestRelease(currentVersionName)
+                            checkState = updateManager.checkLatestRelease(context, currentVersionName)
+                            lastCheckedAtMillis = System.currentTimeMillis()
                             isChecking = false
                         }
                     }
@@ -395,6 +464,12 @@ private fun UpdatesSection(currentVersionName: String) {
                             color = Color(0xFFFFD54F),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = lastCheckedText,
+                            color = Color(0xFF999999),
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 2.dp)
                         )
 
                         if (info.body.isNotBlank()) {
