@@ -13,8 +13,8 @@ android {
         applicationId = "com.mark1100.arteframe"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.3.8"
+        versionCode = 14
+        versionName = "1.3.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
