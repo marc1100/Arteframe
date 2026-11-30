@@ -18,12 +18,15 @@ Arteframe is an Android TV and Android screensaver application that displays fin
 - **Ken Burns & Parallax Visual Effects**: Per-slide zoom and subtle panning animations with settings toggles.
 - **Accent & Diacritic Normalization**: Normalizes accents and special characters in artist names during filtering.
 - **In-App Update Check and Installer (Manual)**: Manual update checker in Settings that fetches release information from GitHub Releases, verifies SHA-256 checksums, and launches the system package installer.
+- **Daily background update check (can be turned off) and a small update notice in the screensaver**.
 - **Android TV Integration**: Runs as an Android TV `DreamService` screensaver and appears on the Leanback launcher.
 
 ## Updates
 
 Arteframe includes a manual in-app update checker accessible via the **Settings** menu under the **Updates** section:
-- **Manual Trigger Only**: The application checks for updates exclusively when the user selects the "Check for updates" button. There are no background checks or polling services.
+- **Manual Trigger**: The application checks for updates immediately when the user selects the "Check for updates" button.
+- **Daily Background Check (optional)**: With the "Daily update check" toggle enabled (default ON), the application also checks for updates once a day in the background via WorkManager. This sends a single request to `api.github.com` and no personal data. The check can be turned off in Settings at any time. There are no notifications.
+- **Screensaver Update Notice (optional)**: With the "Show update icon in screensaver" toggle enabled (default ON), the screensaver shows a small informational badge for a few seconds when a new version is available. The badge is purely informational: installation is always done manually from the Arteframe Settings menu. There are no notifications.
 - **Release Fetching**: Checks `api.github.com/repos/marc1100/Arteframe/releases/latest` for published releases and release notes.
 - **Checksum & Size Verification**: Before launching installation, downloaded APKs are verified against their SHA-256 checksum (`.sha256` asset) and file size. If a release lacks a published `.sha256` asset, automatic installation is disabled for security, and the release page URL is displayed instead.
 - **System Confirmation**: The application never installs anything automatically without system confirmation. Launching the update opens the native Android system package installer dialog where the user confirms installation.
@@ -70,7 +73,7 @@ For these categories, Arteframe queries the MediaWiki Action API on Wikimedia Co
 
 Arteframe performs network requests solely to fetch artwork metadata and stream image files from museum APIs and Wikimedia Commons servers (`openaccess-api.clevelandart.org`, `collectionapi.metmuseum.org`, `api.artic.edu`, `commons.wikimedia.org`, `upload.wikimedia.org`, `images.metmuseum.org`, `www.artic.edu`).
 
-In addition, when manually checking for updates or downloading release files, the application connects to GitHub servers (`api.github.com`, `github.com`, and the asset host GitHub redirects to, `objects.githubusercontent.com`). No personal data or user credentials are transmitted during these update requests.
+In addition, when checking for updates (manually, or once a day if "Daily update check" is enabled in Settings), the application connects to GitHub servers (`api.github.com`, `github.com`, and the asset host GitHub redirects to, `objects.githubusercontent.com`). No personal data or user credentials are transmitted during these update requests.
 
 All user settings, active filters, and favorited painting metadata are stored locally on the device via `SharedPreferences`.
 
