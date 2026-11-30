@@ -314,9 +314,9 @@ private fun UpdatesSection(
                         name = lastKnown.tagName,
                         body = lastKnown.notes,
                         htmlUrl = lastKnown.htmlUrl.ifBlank { "https://github.com/marc1100/Arteframe/releases" },
-                        apkDownloadUrl = null,
-                        apkSize = null,
-                        checksumDownloadUrl = null
+                        apkDownloadUrl = lastKnown.apkDownloadUrl,
+                        apkSize = lastKnown.apkSize,
+                        checksumDownloadUrl = lastKnown.checksumDownloadUrl
                     )
                 )
             } else {

@@ -32,7 +32,10 @@ data class LastKnownRelease(
     val latestVersion: String,
     val tagName: String,
     val htmlUrl: String,
-    val notes: String
+    val notes: String,
+    val apkDownloadUrl: String?,
+    val apkSize: Long?,
+    val checksumDownloadUrl: String?
 )
 
 /**
@@ -204,12 +207,18 @@ class LastKnownReleaseStore(context: Context) {
                     KEY_LATEST_NOTES,
                     cleanReleaseNotes(outcome.release.body).take(MAX_NOTES_LENGTH)
                 )
+                editor.putString(KEY_LATEST_APK_URL, outcome.release.apkDownloadUrl.orEmpty())
+                editor.putString(KEY_LATEST_CHECKSUM_URL, outcome.release.checksumDownloadUrl.orEmpty())
+                editor.putLong(KEY_LATEST_APK_SIZE, outcome.release.apkSize ?: 0L)
             }
             is ReleaseCheckOutcome.UpToDate -> {
                 editor.putString(KEY_LATEST_VERSION, outcome.currentVersion)
                 editor.remove(KEY_LATEST_TAG)
                 editor.remove(KEY_LATEST_HTML_URL)
                 editor.remove(KEY_LATEST_NOTES)
+                editor.remove(KEY_LATEST_APK_URL)
+                editor.remove(KEY_LATEST_CHECKSUM_URL)
+                editor.remove(KEY_LATEST_APK_SIZE)
             }
             is ReleaseCheckOutcome.Failure -> {
                 // Keep any previous release info; only the "last checked" time is updated.
@@ -229,7 +238,10 @@ class LastKnownReleaseStore(context: Context) {
             latestVersion = version.trim(),
             tagName = prefs.getString(KEY_LATEST_TAG, "").orEmpty(),
             htmlUrl = prefs.getString(KEY_LATEST_HTML_URL, "").orEmpty(),
-            notes = prefs.getString(KEY_LATEST_NOTES, "").orEmpty()
+            notes = prefs.getString(KEY_LATEST_NOTES, "").orEmpty(),
+            apkDownloadUrl = prefs.getString(KEY_LATEST_APK_URL, null).takeIf { !it.isNullOrBlank() },
+            apkSize = prefs.getLong(KEY_LATEST_APK_SIZE, 0L).takeIf { it > 0L },
+            checksumDownloadUrl = prefs.getString(KEY_LATEST_CHECKSUM_URL, null).takeIf { !it.isNullOrBlank() }
         )
     }
 
@@ -239,6 +251,9 @@ class LastKnownReleaseStore(context: Context) {
         const val KEY_LATEST_TAG = "update_latest_tag"
         const val KEY_LATEST_HTML_URL = "update_latest_html_url"
         const val KEY_LATEST_NOTES = "update_latest_notes"
+        const val KEY_LATEST_APK_URL = "update_latest_apk_url"
+        const val KEY_LATEST_CHECKSUM_URL = "update_latest_checksum_url"
+        const val KEY_LATEST_APK_SIZE = "update_latest_apk_size"
         const val MAX_NOTES_LENGTH = 200
 
         /**
