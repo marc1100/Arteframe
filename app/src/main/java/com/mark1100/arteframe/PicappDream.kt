@@ -15,9 +15,11 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
 /**
- * Скрінсейвер Android (DreamService). Показує те саме слайдшоу, що й MainActivity.
- * DreamService сам по собі не є "власником життєвого циклу", який потрібен Compose,
- * тому ми реалізуємо ці інтерфейси вручну.
+ * Android screensaver (DreamService). Shows the same slideshow as MainActivity.
+ * DreamService is not a lifecycle owner Compose needs, so we implement those interfaces manually.
+ *
+ * The DreamService performs NO network requests: it only reads persisted update data.
+ * The daily check itself is scheduled at app start (MainActivity) via WorkManager.
  */
 class PicappDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
 
@@ -33,11 +35,15 @@ class PicappDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner, Vie
         super.onCreate()
         savedStateController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+
+        // Only registers/cancels the WorkManager periodic job; no network calls here.
+        val settingsManager = SettingsManager(this)
+        UpdateCheckScheduler.apply(this, settingsManager.dailyUpdateCheckEnabled)
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        isInteractive = false   // будь-яке натискання на пульті закриває скрінсейвер
+        isInteractive = false   // any remote button closes the screensaver
         isFullscreen = true
         isScreenBright = true
 
