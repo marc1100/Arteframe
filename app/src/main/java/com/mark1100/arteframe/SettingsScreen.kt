@@ -337,12 +337,14 @@ private fun UpdatesSection(
 
     var dailyCheckEnabled by remember { mutableStateOf(settingsManager.dailyUpdateCheckEnabled) }
     var showIconEnabled by remember { mutableStateOf(settingsManager.showUpdateIconEnabled) }
-    val lastCheckedText = remember(lastKnown) {
-        if (lastKnown == null) "Last checked: never" else {
+
+    // Time of the last check for NEW versions (from saved data or the just-finished manual check).
+    var lastCheckedAtMillis by remember { mutableStateOf(lastKnown?.checkedAtMillis ?: 0L) }
+    val lastCheckedText = remember(lastCheckedAtMillis) {
+        if (lastCheckedAtMillis <= 0L) "Last checked: never" else {
             val dt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
-            val dtLocal = java.util.TimeZone.getDefault()
-            dt.timeZone = dtLocal
-            "Last checked: " + dt.format(java.util.Date(lastKnown.checkedAtMillis))
+            dt.timeZone = java.util.TimeZone.getDefault()
+            "Last checked: " + dt.format(java.util.Date(lastCheckedAtMillis))
         }
     }
 
@@ -374,12 +376,6 @@ private fun UpdatesSection(
                 color = Color(0xFFDDDDDD),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium
-            )
-
-            Text(
-                text = lastCheckedText,
-                color = Color(0xFF999999),
-                fontSize = 13.sp
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -420,6 +416,7 @@ private fun UpdatesSection(
                         downloadProgress = -1
                         scope.launch {
                             checkState = updateManager.checkLatestRelease(context, currentVersionName)
+                            lastCheckedAtMillis = System.currentTimeMillis()
                             isChecking = false
                         }
                     }
@@ -467,6 +464,12 @@ private fun UpdatesSection(
                             color = Color(0xFFFFD54F),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = lastCheckedText,
+                            color = Color(0xFF999999),
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 2.dp)
                         )
 
                         if (info.body.isNotBlank()) {
