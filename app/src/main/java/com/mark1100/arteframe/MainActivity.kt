@@ -146,6 +146,22 @@ fun Slideshow(
         }
     }
 
+    // Badge visibility is independent of caption mode: fades in with each painting
+    // and auto-hides after UpdateBadgePolicy.AUTO_HIDE_SECONDS (burn-in protection).
+    var isBadgeVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(current, showUpdateBadge) {
+        if (showUpdateBadge && current != null) {
+            isBadgeVisible = true
+            delay(UpdateBadgePolicy.AUTO_HIDE_SECONDS * 1000)
+            isBadgeVisible = false
+        } else {
+            isBadgeVisible = false
+        }
+    }
+    val badgeVersion = remember(showUpdateBadge, context) {
+        if (!showUpdateBadge) "" else LastKnownReleaseStore(context).load()?.latestVersion ?: ""
+    }
+
     // History and Manual Navigation State
     val history = remember { mutableStateListOf<Painting>() }
     var historyIndex by remember { mutableIntStateOf(-1) }
@@ -329,12 +345,11 @@ fun Slideshow(
                         modifier = Modifier.align(Alignment.BottomStart)
                     )
 
-                    // Screensaver-only informational badge (auto-hides with the caption timing).
+                    // Screensaver-only informational badge (auto-hides on its own timer).
                     if (showUpdateBadge) {
-                        val badgeVisible = isCaptionVisible
                         UpdateAvailableBadge(
-                            visible = badgeVisible,
-                            newVersion = LastKnownReleaseStore(context).load()?.latestVersion ?: "",
+                            visible = isBadgeVisible,
+                            newVersion = badgeVersion,
                             modifier = Modifier.align(Alignment.TopEnd)
                         )
                     }

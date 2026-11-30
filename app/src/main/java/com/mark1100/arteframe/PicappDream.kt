@@ -53,7 +53,18 @@ class PicappDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner, Vie
         decor.setViewTreeViewModelStoreOwner(this)
 
         val settingsManager = SettingsManager(this)
-        setContentView(ComposeView(this).apply { setContent { Slideshow(settingsManager = settingsManager) } })
+        setContentView(
+            ComposeView(this).apply {
+                setContent {
+                    // Show the informational update badge in the screensaver
+                    // (still gated by the "Show update icon" setting and saved data).
+                    Slideshow(
+                        settingsManager = settingsManager,
+                        showUpdateBadgeOption = true
+                    )
+                }
+            }
+        )
 
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
